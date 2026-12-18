@@ -1,6 +1,6 @@
 # Spec 004: Right-click the buy-amount button to go back (v0.1)
 
-Status: draft, waiting for Eren's approval.
+Status: approved 2026-12-18.
 
 ## Goal
 
