@@ -115,4 +115,33 @@ public class ResetTimerTests
         Assert.Equal(20, t.PeakSecond);
         Assert.True(Feed(t, "e:1", 25, 97));
     }
+
+    // Run start unknown (after a launch or a planet switch): R is meaningless, so the doubling rule decides
+    // (PR 17 review: a launch mid-run read a falling R and reset blindly).
+    [Fact]
+    public void UnknownStart_FallingRate_DoesNotReset()
+    {
+        var t = Timer();
+        Assert.False(t.Observe("e:1", 0.25, 1000, 60, 100, startKnown: false));
+        Assert.False(t.Observe("e:1", 12, 10, 60, 100, startKnown: false));
+    }
+
+    [Fact]
+    public void UnknownStart_Doubled_Resets()
+    {
+        var t = Timer();
+        Assert.False(t.Observe("e:1", 9.9, double.NaN, 100, 100, startKnown: false));
+        Assert.True(t.Observe("e:1", 10, double.NaN, 100, 100, startKnown: false));
+    }
+
+    [Fact]
+    public void UnknownStart_JustUnderDouble_No()
+        => Assert.False(Timer().Observe("e:1", 20, 1, 99.9, 100, startKnown: false));
+
+    [Fact]
+    public void UnknownStart_NoAngels_NeedsSomePending()
+    {
+        Assert.False(Timer().Observe("e:1", 20, 1, 0, 0, startKnown: false));
+        Assert.True(Timer().Observe("e:1", 20, 1, 1, 0, startKnown: false));
+    }
 }

@@ -42,7 +42,10 @@ namespace AC.Auto
         private ResetTimer? resetTimer;
         private string? resetLoggedFor;
         private string resetTimerSettings = "";
-        private readonly Dictionary<string, double> runStart = new Dictionary<string, double>();
+        private string? lastRunKey;
+        private bool startKnown;
+        private double segmentStart;
+        private double lastSeen = double.NegativeInfinity;
         private string? smartDoneRun;
         private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
@@ -111,9 +114,10 @@ namespace AC.Auto
 
         /// <summary>
         /// Spec 005 phase 5: reset when R(t), the growth rate of ln(multiplier), has passed its peak (ResetTimer). The
-        /// run starts at the reset seen while the game runs; after a launch, at the first tick (R then reads high and
-        /// falls, so a run already past its peak resets soon). Plain claim only: the prestige service's own
-        /// PrestigeAndReset(pending, adBoosted: false), the call the game's "Sıfırla ve Al" button makes.
+        /// run start is known only when AC.Auto saw the reset itself (this planet's count went up by one while it
+        /// was the active run). After a launch or a planet switch it is not, and the doubling rule decides (PR 17
+        /// review). The reset is the prestige service's own PrestigeAndReset(pending, adBoosted: false), the call
+        /// the game's "Sıfırla ve Al" button makes.
         /// </summary>
         private bool ResetAtPeak(Category category)
         {
@@ -124,10 +128,20 @@ namespace AC.Auto
                 return false;
             }
             double now = Time.realtimeSinceStartupAsDouble;
-            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
-            if (!runStart.TryGetValue(runKey, out double start))
-                runStart[runKey] = start = now;
-            double runSeconds = now - start;
+            string planet = GameServices.Balance?.ActivePlanetName ?? "?";
+            int resets = GameHooks.TimesPrestiged(prestige);
+            string runKey = planet + ":" + resets;
+            // A gap (the row was off, or the planet was an event) means AC.Auto did not watch the run throughout.
+            if (now - lastSeen > 2)
+                lastRunKey = null;
+            lastSeen = now;
+            if (runKey != lastRunKey)
+            {
+                startKnown = lastRunKey == planet + ":" + (resets - 1);
+                segmentStart = now;
+                lastRunKey = runKey;
+            }
+            double runSeconds = now - segmentStart;
             double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
             BigDouble pendingBig = GameHooks.PendingAngels(prestige);
             double pending = pendingBig.ToDouble();
@@ -140,35 +154,41 @@ namespace AC.Auto
                     AutoPlugin.ResetDropPercent.Value / 100, AutoPlugin.ResetWindowSeconds.Value);
                 resetTimerSettings = settings;
             }
-            bool due = resetTimer.Observe(runKey, runSeconds, rate, pending, angels);
-            string peak = double.IsNaN(resetTimer.PeakRate)
-                ? "no R yet"
-                : $"R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
-            Next[category] = $"run {runSeconds:0}s, {peak}";
+            bool due = resetTimer.Observe(runKey, runSeconds, rate, pending, angels, startKnown);
+            string state = !startKnown
+                ? $"run start unknown (launch or planet switch): reset when pending >= angels ({NumberFormat.Convert(pendingBig)} now)"
+                : double.IsNaN(resetTimer.PeakRate)
+                    ? $"run {runSeconds:0}s, no R yet"
+                    : $"run {runSeconds:0}s, R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
+            Next[category] = state;
             if (!due)
                 return false;
-            string what = $"reset now: +{NumberFormat.Convert(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago";
-            if (AutoPlugin.DryRun.Value)
+            string what = startKnown
+                ? $"reset now: +{NumberFormat.Convert(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago"
+                : $"reset now: +{NumberFormat.Convert(pendingBig)} angels, pending >= angels (run start unknown)";
+            if (AutoPlugin.DryRun.Value || AutoPlugin.ResetDryRun.Value)
             {
-                Record(category, what);
-                return false;
-            }
-            if (AutoPlugin.ResetDryRun.Value)
-            {
-                // Record adds "would " only in the global dry run; once per run, as the condition stays true.
+                // Once per run: the condition stays true and the text changes every second (PR 17 review).
                 if (resetLoggedFor != runKey)
-                    Record(category, "would " + what);
+                    Record(category, (AutoPlugin.DryRun.Value ? "" : "would ") + what);
                 resetLoggedFor = runKey;
                 return false;
             }
             if (prestige.PrestigeInProgress)
                 return false;
             Record(category, what);
-            AutoPlugin.Log.LogInfo("AC.Auto " + what + $" (run {runSeconds:0}s on {runKey})");
+            AutoPlugin.Log.LogInfo($"AC.Auto {what} (run {runSeconds:0}s on {runKey})");
             prestige.PrestigeInProgress = true;
             try
             {
                 prestige.PrestigeAndReset(pendingBig, adBoosted: false);
+            }
+            catch (Exception e)
+            {
+                // A throw may leave a half reset: never retry it (PR 17 review).
+                broken.Add(category);
+                Next[category] = "error, off until restart: " + e.Message;
+                AutoPlugin.Log.LogError("AC.Auto reset failed, auto reset off until restart: " + e);
             }
             finally
             {

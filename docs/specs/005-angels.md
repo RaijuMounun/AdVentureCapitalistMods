@@ -299,11 +299,15 @@ Eren (2026-12-18): it may reset unattended once its dry run looks right.
   least `DropPercent` (2%) under that peak, the peak was at least `WindowSeconds` (5 s) ago, the run is at
   least `MinRunSeconds` (10 s) old, and the pending angels are at least `MinPendingRatio` (0.5) × the angels on
   hand (and more than 0). The window and run time are real seconds, so AC.Speed changes nothing.
-- The run starts at a reset seen while the game runs. After a launch it starts at the first tick, so R reads
-  high and falls: a run already past its peak resets soon after launch, which is what the rule wants anyway.
+- The run start is known only when AC.Auto watched the reset itself: the planet's count went up by one while
+  that run was active and the row ran without a gap of more than 2 s. After a launch, a planet switch, or a gap,
+  the start is unknown and R(t) means nothing, so the doubling rule decides: reset once pending ≥ angels on
+  hand, after the minimum time (PR 17 review: a launch mid-run used to read a falling R and reset blindly).
 - The reset is the prestige service's own `PrestigeAndReset(pending, adBoosted: false)`, the call behind
-  "Sıfırla ve Al", guarded and wrapped by `PrestigeInProgress` like the game's UI. No ads, no boost tokens, no
-  gold, and none of the reset popups open.
+  "Sıfırla ve Al", guarded and wrapped by `PrestigeInProgress` like the game's UI. No rewarded ads, no boost
+  tokens, no gold, and none of the reset popups open. The service also asks for an interstitial ad
+  (`adplacement.interstitial.angelclaim`), exactly as it does when you press the button yourself.
+- If the reset throws, auto reset turns off until restart and is never retried (PR 17 review).
 - Toggles: `AutoReset` (off), `ResetDryRun` (on: purchases stay live, the row logs "would reset now: +P
   angels, R peaked X s ago" once per run), `AutoResetOnEvents` (off: events stay manual, as this section
   originally said).

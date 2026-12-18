@@ -28,9 +28,15 @@ namespace AC.Logic
         /// <summary>The run second of that peak.</summary>
         public double PeakSecond { get; private set; } = double.NaN;
 
-        /// <summary>One sample. True when the run should be reset now.</summary>
-        public bool Observe(string runKey, double runSeconds, double rate, double pending, double angels)
+        /// <summary>
+        /// One sample. True when the run should be reset now. When the run's start is unknown (the game was
+        /// launched or the planet switched mid-run), R(t) is meaningless, so the doubling rule decides instead:
+        /// pending at least the angels on hand, after the minimum time.
+        /// </summary>
+        public bool Observe(string runKey, double runSeconds, double rate, double pending, double angels, bool startKnown = true)
         {
+            if (!startKnown)
+                return runSeconds >= minRunSeconds && pending > 0 && pending >= angels;
             if (runKey != run)
             {
                 run = runKey;
