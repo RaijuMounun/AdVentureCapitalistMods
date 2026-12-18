@@ -94,6 +94,15 @@ How saving works (decompiled, not traced at runtime):
 - Close and relaunch at x10 kept progress (131.3 B → 155.5 B, the gain matches about 70 s of x10 play after the
   relaunch).
 
+### AC.Speed 0.2.0 runtime check (2026-12-18)
+
+- Short cycles: lemon, news, car, pizza and donut were all managed with cycles under 0.1 s (they earn most of the
+  income at this point). Cash gain over about 10 s: speed off +0.014 Qa, x100 +1.58 Qa, so about x110 (timing
+  noise). Before 0.2.0 these businesses were not sped up.
+- FPS steps held: 240 → 240, 360 → 346, 480 → 475, none → 580. "Game" (vSyncCount 1, targetFrameRate -1) read
+  548 in this run with the window driven by computer use, while Eren sees 180 when he plays. Vsync may depend on
+  the window state or the GPU driver; not investigated.
+
 ### Exit crash with BepInEx (2026-12-18)
 
 - Every exit with BepInEx 5.4.23.6 loaded ends in a native crash inside `UnityPlayer.dll`, after Unity's own
