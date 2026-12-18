@@ -25,7 +25,7 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, Businesses }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, Businesses }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
@@ -35,6 +35,7 @@ namespace AC.Auto
         private readonly Dictionary<Category, Pending> pending = new Dictionary<Category, Pending>();
         private readonly Dictionary<Category, float> heldUntil = new Dictionary<Category, float>();
         private readonly FrameBudget budget = new FrameBudget(50, 3);
+        private readonly OncePerRun safeAngelPress = new OncePerRun();
 
         /// <summary>An async manager or upgrade purchase; each category has its own, so they never block each other.</summary>
         private sealed class Pending
@@ -90,6 +91,7 @@ namespace AC.Auto
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
+            Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
         }
 
@@ -214,6 +216,54 @@ namespace AC.Auto
                 var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
                 return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
+        }
+
+        /// <summary>
+        /// Spec 005 phase 4a: once per run (planet and reset count), press the game's "buy safe angel upgrades":
+        /// QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency with the angel currency, which buys the
+        /// unowned angel upgrades in list order up to 1% of the angels on hand. It needs the game's "buy all" to be
+        /// unlocked (a cash upgrade, so it comes back a little after every reset).
+        /// </summary>
+        private bool BuySafeAngelUpgrades(Category category)
+        {
+            var service = GameHooks.Upgrades;
+            var prestige = GameServices.Prestige;
+            if (service == null || prestige == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            string angelId = prestige.GetPrestigeCurrencyString();
+            // Only upgrades paid in this planet's angels: after a planet switch the service may still be the old one.
+            var costs = service.AllPrestigeCurrencyUpgrades
+                .Where(u => !service.OwnedUpgrades.Contains(u.ID) && u.UpgradeCost.ID == angelId)
+                .Select(u => u.UpgradeCost.Amount.ToDouble())
+                .ToList();
+            var (count, cost) = SafeAngel.Plan(costs, prestige.GetCurrentPrestigeCurrency().ToDouble());
+            string plan = $"{count} for {NumberFormat.Convert(cost)} angels";
+            if (count == 0)
+            {
+                Next[category] = "nothing within 1% of angels";
+                return false;
+            }
+            if (!service.QuickBuyUnlocked.Value)
+            {
+                Next[category] = plan + ", waiting for the game's buy all";
+                return false;
+            }
+            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
+            Next[category] = plan + " (once per run)";
+            if (AutoPlugin.DryRun.Value)
+            {
+                Record(category, $"press safe angel buy: {plan}");
+                return false;
+            }
+            if (!safeAngelPress.Take(runKey))
+                return false;
+            int before = service.OwnedUpgrades.Count;
+            service.QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angelId);
+            Record(category, $"buy {service.OwnedUpgrades.Count - before} angel upgrades (safe buy) for {NumberFormat.Convert(cost)} angels");
+            return false;
         }
 
         private bool BuyBusiness(Category category)

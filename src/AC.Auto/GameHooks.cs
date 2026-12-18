@@ -9,6 +9,7 @@ using Scaffold.Generators;
 using Scaffold.Inventory;
 using Scaffold.Managers;
 using Scaffold.Modifiers;
+using Scaffold.Prestige;
 using Scaffold.UI;
 using Scaffold.Unlocks;
 using Scaffold.Upgrades;
@@ -32,6 +33,12 @@ namespace AC.Auto
         private static T Field<T>(string name) => Traverse.Create(Activity).Field<T>(name).Value;
 
         internal static bool Ready => Activity != null;
+
+        private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<int>> TimesPrestigedField =
+            AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<int>>("timesPrestiged");
+
+        /// <summary>The planet's reset count, read from the field: GetTimesPrestiged() makes a new subscription per call.</summary>
+        internal static int TimesPrestiged(BasePrestigeService prestige) => TimesPrestigedField(prestige).Value;
         internal static GeneratorService Generators => Field<GeneratorService>("generatorService");
         internal static ManagerService Managers => Field<ManagerService>("managerService");
         internal static InventoryItemModel Cash => Field<InventoryItemModel>("primaryCurrencyModel");

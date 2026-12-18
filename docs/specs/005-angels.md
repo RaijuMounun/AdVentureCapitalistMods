@@ -192,6 +192,24 @@ Eren (2026-12-18): the baseline's 12 s is itself slowed down by the 0.25 s tick,
   - The R(t) peak in those runs fell around run second 24-28. Each reset multiplied the angels 5-21×.
   - An Earth reset to compare with the 12 s baseline is still to do. It comes with phase 4a.
 
+## Phase 4a: the game's safe angel buy (AC.Auto 0.5.0)
+
+Eren (2026-12-18): after every reset, press "buy safe angel upgrades". This calls the button's function, not
+the button.
+
+- New category **Buy safe angel upgrades** (`BuySafeAngelUpgrades`, default off).
+- Once per run (planet + reset count, `OncePerRun`), it calls
+  `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angel currency)`. That is the button's own
+  code: unowned angel upgrades in list order, up to 1% of angels on hand.
+- It needs the game's "buy all" to be unlocked. That comes from a cash upgrade, so it is gone after a reset and
+  returns once AC.Auto rebuys that upgrade. Until then the row says "waiting for the game's buy all".
+- The row previews the press with `SafeAngel.Plan` (AC.Logic, the game's rule, tested): "N for X angels".
+- It only counts upgrades paid in the current planet's angels, so a stale service after a planet switch buys
+  nothing.
+- Dry run logs "press safe angel buy: …" and buys nothing.
+- Done when: after a reset, the log shows the safe buy once, the angel count drops by at most 1%, and it does
+  not repeat in the same run.
+
 ## Risks
 
 | Risk | Handling |
