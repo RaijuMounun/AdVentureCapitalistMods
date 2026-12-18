@@ -214,6 +214,12 @@ the button.
 - Done when: after a reset, the log shows the safe buy once, the angel count drops by at most 1%, and it does
   not repeat in the same run.
 
+Checked in game (2026-12-18, Earth, 2.145 million angels after a reset (1% = 21,450)): the first build waited for the
+game's buy-all, which never comes on Earth without the quickbuy manager. With the fallback, after a restart the
+log shows `safe angel buy: 1 for 10.000,00 angels, one at a time`, then `buy 0057 for 10.000,00 angels`, and the
+row reads "done for this run". 0057 (x3 all businesses, 10k) is the only list-order prefix within 1%: the next item, 0058, costs 100k. The
+table dump right after shows 0057 owned.
+
 ## Risks
 
 | Risk | Handling |
