@@ -70,7 +70,13 @@ How saving works (decompiled, not traced at runtime):
 - **Verified:** `GameSaveManager.ExportSave(new List<string>())` returns `{"shared.data|0": ..., "balance.earth|0": ...}`.
   Each value, and each block's `SerializedData` inside it, is base64 of zlib (max compression, starts `eNq`)
   JSON: `{ "Version", "Blocks": [{ "Key", "Version", "SerializedData" }], "CheckSums": [{ "Key", "CheckSum" }] }`.
-  The checksums are 64-hex (SHA-256 size) per block: **any future save write must keep them valid**.
+  `JsonSaveService.TrySave` (`HyperDrive.VersionedSaves.Runtime.dll`) only serializes: per block
+  `SerializedData = base64(zlib(JsonUtility.ToJson(handler.GetVersionedSave())))` and a checksum entry
+  `{ Key = HashHelper.GetHashString(blockKey), CheckSum = HashHelper.GetHashString(SerializedData) }` (plain hash, no
+  secret; checksum list shuffled). It writes nothing, so `ExportSave` is read-only. **Any future save write must
+  keep these checksums valid.**
+- `BasePrestigeService.GetPrestigePendingEarnings()` returns `pendingPrestigeCurrency.ToReadOnlyReactiveProperty()`:
+  a new subscription per call. Read the `pendingPrestigeCurrency` field instead.
 - `shared.data` holds `RegisteredPlayfabIDs` (account id), redacted in dumps.
 - IMGUI keys (`Event.current` KeyDown) work; the legacy `Input` question no longer matters for AC.Core.
 

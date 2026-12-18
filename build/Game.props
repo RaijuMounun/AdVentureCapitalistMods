@@ -20,7 +20,8 @@
   <!-- Copies this plugin and its own dependencies (e.g. AC.Logic.dll) into BepInEx/plugins/<ProjectName>/. -->
   <Target Name="CopyPluginToGame" AfterTargets="Build" Condition="'$(CopyToGame)' == 'true'">
     <ItemGroup>
-      <PluginFiles Include="$(OutDir)*.dll" />
+      <!-- Newtonsoft.Json comes from the game; deploying our copy would load a second one. -->
+      <PluginFiles Include="$(OutDir)*.dll" Exclude="$(OutDir)Newtonsoft.Json.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(PluginFiles)" DestinationFolder="$(PluginsDir)\$(ProjectName)" />
     <Message Importance="high" Text="Copied @(PluginFiles->'%(Filename)%(Extension)') to $(PluginsDir)\$(ProjectName)" />

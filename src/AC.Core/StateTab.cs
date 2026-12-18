@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using AC.Logic;
+using HarmonyLib;
+using Scaffold.Prestige;
+using UniRx;
 using HyperDrive.BigMath;
 using Scaffold.Generators;
 using Scaffold.Utilities;
@@ -77,8 +80,14 @@ namespace AC.Core
             if (prestige != null)
             {
                 angels = Format(Amount(inventory, prestige.GetPrestigeCurrencyString()));
-                var pending = prestige.GetPrestigePendingEarnings();
+                // Not GetPrestigePendingEarnings(): it wraps the property in a new subscription on every call.
+                var pending = PendingPrestige(prestige);
                 angelsOnReset = pending != null ? Format(pending.Value) : "?";
+            }
+            else
+            {
+                angels = "?";
+                angelsOnReset = "?";
             }
 
             step = "businesses";
@@ -100,6 +109,9 @@ namespace AC.Core
                 });
             }
         }
+
+        private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<BigDouble>> PendingPrestige =
+            AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<BigDouble>>("pendingPrestigeCurrency");
 
         private static BigDouble Amount(Scaffold.Inventory.InventoryService inventory, string? id)
         {
