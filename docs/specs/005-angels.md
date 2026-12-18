@@ -252,7 +252,7 @@ Inputs and guesses:
   peaked at P = 1.37 A, so 1.0 is on the careful side. Phase 5 can replace it with the measured R(t) peak.
 - b is the current bonus per angel. It rises during a run (cash upgrades raise it), so effectiveness upgrades
   are, if anything, undervalued early in a run.
-- Buying a ×5 for all businesses pays even at about 40% of the angels on hand when P = A. So 4b will spend
+- Buying a ×5 for all businesses pays up to about half of the angels on hand when P = A (break-even near 52%). So 4b will spend
   much more than the 1% safe button. That is the point, and the risk.
 
 ### How it buys
