@@ -15,4 +15,6 @@ After each step give Eren a short summary and get approval before the next one.
 1. Spec 002 v0.2 (in progress): short-cycle businesses speed up, FPS steps.
 2. Spec 003: early automation.
 3. Small QoL spec: right-click on the buy-amount button (x1/x10/x100/Max) cycles backwards. Eren's idea, 2026-12-18.
-4. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
+4. Mini game bots: play the game's mini games automatically (which mini games, and how they are scored, to be
+   found first). Eren's idea, 2026-12-18. Its own spec.
+5. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
