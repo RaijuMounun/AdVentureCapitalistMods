@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using AC.Core;
 using AC.Logic;
 using HyperDrive.BigMath;
+using HyperDrive.Common.Tasks;
 using HyperDrive.StorePurchasing;
 using IdleEngine.Upgrades;
 using Scaffold.Generators;
@@ -15,8 +16,10 @@ using UnityEngine;
 namespace AC.Auto
 {
     /// <summary>
-    /// Runs the spec 003 rules every 0.25 s of real time: at most one action per category per tick. A category that
-    /// throws is turned off until restart, so a broken hook after a game update cannot loop.
+    /// Runs the spec 003 rules every 0.25 s of real time: at most one purchase per category per tick (Run starts
+    /// every idle business). A category that throws on 20 ticks in a row (5 s) is turned off until restart, so a
+    /// broken hook after a game update cannot loop, while a one-tick glitch during a planet switch is ignored. A
+    /// purchase that fails is skipped for 10 s so it cannot block the rest.
     /// </summary>
     internal sealed class AutoPlayer
     {
@@ -24,6 +27,10 @@ namespace AC.Auto
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
+        private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
+        private readonly FailureCooldown failures = new FailureCooldown(10);
+        private string? pendingId;
+        private Func<bool>? pendingSucceeded;
         private readonly Dictionary<Category, string> lastLogged = new Dictionary<Category, string>();
         private Task? pendingPurchase;
 
@@ -62,15 +69,20 @@ namespace AC.Auto
                 Next.Remove(category);
                 return;
             }
+            if (!streaks.TryGetValue(category, out var streak))
+                streaks[category] = streak = new ErrorStreak(20);
             try
             {
                 action(category);
+                streak.Record(true);
             }
             catch (Exception e)
             {
+                if (!streak.Record(false))
+                    return;
                 broken.Add(category);
                 Next[category] = "error, off until restart: " + e.Message;
-                AutoPlugin.Log.LogError($"AC.Auto {category} failed, turned off until restart: {e}");
+                AutoPlugin.Log.LogError($"AC.Auto {category} failed 20 ticks in a row, turned off until restart: {e}");
             }
         }
 
@@ -97,24 +109,25 @@ namespace AC.Auto
 
         private void RunBusinesses(Category category)
         {
-            GeneratorModel? idle = Businesses().FirstOrDefault(m => m.IsOwned && !m.IsAutomated() && !m.IsRunning);
-            Next[category] = idle != null ? "start " + Name(idle.Definition.ID) : "nothing idle";
-            if (idle == null)
-                return;
-            Record(category, "start " + Name(idle.Definition.ID));
-            if (!AutoPlugin.DryRun.Value)
-                GameHooks.Run(idle);
+            var idle = Businesses().Where(m => m.IsOwned && !m.IsAutomated() && !m.IsRunning).ToList();
+            Next[category] = idle.Count > 0 ? "start " + string.Join(", ", idle.Select(m => Name(m.Definition.ID))) : "nothing idle";
+            foreach (GeneratorModel m in idle)
+            {
+                Record(category, "start " + Name(m.Definition.ID));
+                if (!AutoPlugin.DryRun.Value)
+                    GameHooks.Run(m);
+            }
         }
 
         private void BuyManager(Category category)
         {
-            string cashId = GameHooks.Cash.Definition.ID;
-            var managers = GameHooks.Managers.AvailableExchangeModels.Where(m => m.Cost.ID == cashId).ToList();
-            var candidates = managers.Select(m => new Candidate(m.ID, m.Cost.Amount.ToDouble())).ToList();
+            var managers = GameHooks.Managers.AvailableExchangeModels.ToList();
+            var candidates = managers.Select(m => new Candidate(m.ID, m.Cost.Amount.ToDouble(), m.Cost.ID, 1)).ToList();
             Buy(category, candidates, id =>
             {
                 ManagerExchangeModel model = managers.First(m => m.ID == id);
-                pendingPurchase = GameHooks.Managers.AttemptManagerPurchase(model, new List<IPurchaseContext>());
+                var task = GameHooks.Managers.AttemptManagerPurchase(model, new List<IPurchaseContext>());
+                Track(id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
         }
 
@@ -127,11 +140,14 @@ namespace AC.Auto
                 return;
             }
             var upgrades = service.AllPrimaryCurrencyUpgrades.Where(u => !service.OwnedUpgrades.Contains(u.ID)).ToList();
-            var candidates = upgrades.Select(u => new Candidate(u.ID, u.UpgradeCost.Amount.ToDouble())).ToList();
+            // Filtered by currency in AutoRules: after a planet switch this service and Cash may belong to
+            // different planets, and an event planet's upgrades must never be paid from here.
+            var candidates = upgrades.Select(u => new Candidate(u.ID, u.UpgradeCost.Amount.ToDouble(), u.UpgradeCost.ID, 1)).ToList();
             Buy(category, candidates, id =>
             {
                 UpgradeModel model = upgrades.First(u => u.ID == id);
-                pendingPurchase = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
+                var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
+                Track(id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
         }
 
@@ -144,11 +160,15 @@ namespace AC.Auto
                 if (plan != null)
                     plans[m.Definition.ID] = (m, plan.Value.cost, plan.Value.amount);
             }
-            var candidates = plans.Select(p => new Candidate(p.Key, p.Value.cost.ToDouble())).ToList();
+            string cashId = GameHooks.Cash.Definition.ID;
+            var candidates = plans.Select(p => new Candidate(p.Key, p.Value.cost.ToDouble(), cashId, p.Value.amount.ToDouble())).ToList();
             Buy(category, candidates, id =>
             {
                 var (model, cost, amount) = plans[id];
+                BigDouble before = model.InventoryItemModel.Current.Value;
                 GameHooks.Buy(model, amount, cost);
+                if (!(model.InventoryItemModel.Current.Value > before))
+                    failures.Fail(id, Time.realtimeSinceStartup);
             }, id => $"{Name(id)} x{plans[id].amount}");
         }
 
@@ -156,11 +176,14 @@ namespace AC.Auto
         private void Buy(Category category, List<Candidate> candidates, Action<string> purchase, Func<string, string>? label = null)
         {
             label ??= Name;
-            Candidate? cheapest = AutoRules.Cheapest(candidates);
+            CheckPending();
+            string cashId = GameHooks.Cash.Definition.ID;
+            var skip = failures.Blocked(Time.realtimeSinceStartup);
+            Candidate? cheapest = AutoRules.Cheapest(cashId, skip, candidates);
             Next[category] = cheapest == null
                 ? "nothing left"
                 : $"{label(cheapest.Value.Id)} for {Money(cheapest.Value.Cost)}";
-            Candidate? pick = AutoRules.PickCheapest(candidates, Cash, AutoPlugin.SpendPercent.Value);
+            Candidate? pick = AutoRules.PickCheapest(cashId, skip, candidates, Cash, AutoPlugin.SpendPercent.Value);
             if (pick == null)
                 return;
             // Manager and upgrade purchases are async; wait for the last one before the next.
@@ -169,6 +192,28 @@ namespace AC.Auto
             Record(category, $"buy {label(pick.Value.Id)} for {Money(pick.Value.Cost)}");
             if (!AutoPlugin.DryRun.Value)
                 purchase(pick.Value.Id);
+        }
+    
+        private void Track(string id, Task task, Func<bool> succeeded)
+        {
+            pendingPurchase = task;
+            pendingId = id;
+            pendingSucceeded = succeeded;
+        }
+
+        /// <summary>A finished manager or upgrade purchase that did not succeed puts its id on cooldown.</summary>
+        private void CheckPending()
+        {
+            if (pendingPurchase == null || !pendingPurchase.IsCompleted || pendingId == null)
+                return;
+            bool ok = !pendingPurchase.IsFaulted && !pendingPurchase.IsCanceled && pendingSucceeded!();
+            if (!ok)
+            {
+                failures.Fail(pendingId, Time.realtimeSinceStartup);
+                AutoPlugin.Log.LogWarning($"Purchase of {pendingId} failed; skipped for 10 s");
+            }
+            pendingPurchase = null;
+            pendingId = null;
         }
     }
 }
