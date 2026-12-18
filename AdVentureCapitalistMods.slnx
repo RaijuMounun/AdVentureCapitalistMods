@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/AC.Core/AC.Core.csproj" />
     <Project Path="src/AC.Logic/AC.Logic.csproj" />
+    <Project Path="src/AC.Speed/AC.Speed.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AC.Logic.Tests/AC.Logic.Tests.csproj" />

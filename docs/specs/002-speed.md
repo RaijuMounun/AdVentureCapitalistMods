@@ -1,6 +1,8 @@
 # Spec 002: Speed (v0.1)
 
 Status: approved 2026-12-18 (FPS limit reduced to vsync / unlimited until we measure).
+Implemented as AC.Speed 0.1.0. Criteria 1-6 and 8 checked in game 2026-12-18 (see `docs/game-internals.md`,
+"AC.Speed runtime check"); 7 (ad and event timers) not checked in game, covered by code review only.
 
 ## Goal
 
