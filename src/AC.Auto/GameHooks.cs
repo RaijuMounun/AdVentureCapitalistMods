@@ -41,6 +41,12 @@ namespace AC.Auto
         private static readonly AccessTools.FieldRef<UpgradeService, InventoryItemModel> AngelInventoryField =
             AccessTools.FieldRefAccess<UpgradeService, InventoryItemModel>("prestigeCurrencyModel");
 
+        private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<BigDouble>> PendingField =
+            AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<BigDouble>>("pendingPrestigeCurrency");
+
+        /// <summary>Angels a reset would pay now.</summary>
+        internal static BigDouble PendingAngels(BasePrestigeService prestige) => PendingField(prestige).Value;
+
         /// <summary>The planet's angel rate (the multiplier in the lifetime angel formula).</summary>
         internal static double AngelRate(BasePrestigeService prestige) => AccumulationRateField(prestige);
 
@@ -54,8 +60,9 @@ namespace AC.Auto
             var angels = AngelInventoryField(service);
             if (service.OwnedUpgrades.Contains(model.ID) || angels.Current.Value < model.UpgradeCost.Amount)
                 return false;
-            angels.Remove(model.UpgradeCost.Amount);
+            // The game's order: grant first, then take the angels, so a throw in the grant costs nothing (PR 16 review).
             service.OnPurchaseSuccess(model, playSound: false, sendAnalyticEvent: false);
+            angels.Remove(model.UpgradeCost.Amount);
             return true;
         }
 

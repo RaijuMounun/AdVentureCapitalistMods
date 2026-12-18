@@ -133,4 +133,11 @@ public class AngelSpendTests
         double end2 = 998 + 1000 * System.Math.Sqrt(2995.0 / 1001);
         Assert.Equal(end2 - end1, plan[1].Gain, 6);
     }
+
+    // The model assumes the whole run is still ahead: decide only while the pending angels are under 10% of the
+    // expected (PR 16 review: the toggle turned on mid-run).
+    [Fact] public void EarlyEnough_AtStart() => Assert.True(AngelSpend.EarlyEnough(0, 1000));
+    [Fact] public void EarlyEnough_AtTenPercent() => Assert.True(AngelSpend.EarlyEnough(100, 1000));
+    [Fact] public void EarlyEnough_PastTenPercent_No() => Assert.False(AngelSpend.EarlyEnough(101, 1000));
+    [Fact] public void EarlyEnough_NothingExpected_No() => Assert.False(AngelSpend.EarlyEnough(0, 0));
 }

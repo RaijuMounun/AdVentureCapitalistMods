@@ -84,6 +84,13 @@ namespace AC.Logic
             }
         }
 
+        /// <summary>
+        /// The plan assumes the whole run is still ahead, so it is made only while the pending angels are at most
+        /// 10% of the expected pending angels.
+        /// </summary>
+        public static bool EarlyEnough(double pendingNow, double expectedPending)
+            => expectedPending > 0 && pendingNow <= expectedPending * 0.1;
+
         /// <summary>Lifetime angels for lifetime cash, without the game's floor (BasePrestigeService).</summary>
         public static double Lifetime(double cash, double rate) => rate * Math.Sqrt(9 * Math.Max(cash, 0) / 1e11) / 2;
 

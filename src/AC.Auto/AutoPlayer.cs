@@ -38,6 +38,9 @@ namespace AC.Auto
         private readonly FrameBudget budget = new FrameBudget(50, 3);
         private readonly OncePerRun safeAngelPress = new OncePerRun();
         private readonly OncePerRun smartAngelSpend = new OncePerRun();
+        private string? safeDecidedRun;
+        private string? smartDoneRun;
+        private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
         private string? safeAngelRun;
 
@@ -256,6 +259,7 @@ namespace AC.Auto
             if (count == 0)
             {
                 Next[category] = "nothing within 1% of angels";
+                safeDecidedRun = runKey;
                 return false;
             }
             Next[category] = plan + " (once per run)";
@@ -266,6 +270,7 @@ namespace AC.Auto
             }
             if (!safeAngelPress.Take(runKey))
                 return false;
+            safeDecidedRun = runKey;
             if (service.QuickBuyUnlocked.Value)
             {
                 int before = service.OwnedUpgrades.Count;
@@ -292,12 +297,20 @@ namespace AC.Auto
                 Next[category] = "waiting for the game";
                 return false;
             }
-            if (pending.ContainsKey(Category.AngelUpgrades) || safeAngelQueue.Count > 0)
+            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
+            if (smartDoneRun == runKey)
+            {
+                Next[category] = smartDoneStatus;
+                return false;
+            }
+            // After the safe buy has decided for this run, and while none of its purchases is queued or in flight
+            // (PR 16 review: a skipped frame could let this one go first).
+            if (pending.ContainsKey(Category.AngelUpgrades) || safeAngelQueue.Count > 0
+                || (AutoPlugin.BuySafeAngelUpgrades.Value && safeDecidedRun != runKey))
             {
                 Next[category] = "waiting for the safe angel buy";
                 return false;
             }
-            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
             string angelId = prestige.GetPrestigeCurrencyString();
             double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
             double lifetimeBefore = (prestige.GetCashSoFar() - prestige.GetTotalPrimaryCurrencyEarnedThisPrestige()).ToDouble();
@@ -321,6 +334,12 @@ namespace AC.Auto
                 .Where(c => c != null && !double.IsInfinity(c.Cost))
                 .Select(c => c!)
                 .ToList();
+            double expected = AutoPlugin.ExpectedRunGain.Value * angels;
+            if (!AngelSpend.EarlyEnough(GameHooks.PendingAngels(prestige).ToDouble(), expected))
+            {
+                Next[category] = "run too far along to decide (next run)";
+                return false;
+            }
             double maxFraction = Math.Max(0, Math.Min(AutoPlugin.MaxAngelSpendPercent.Value, 100)) / 100;
             var run = new AngelSpend.Run(angels, lifetimeBefore, AutoPlugin.ExpectedRunGain.Value, bonus, rate, maxFraction);
             var plan = AngelSpend.Plan(candidates, run);
@@ -340,6 +359,7 @@ namespace AC.Auto
             }
             if (!smartAngelSpend.Take(runKey))
                 return false;
+            smartDoneRun = runKey;
             int bought = 0;
             foreach (var step in plan)
             {
@@ -349,7 +369,8 @@ namespace AC.Auto
                 bought++;
                 Record(category, $"buy {Name(step.Id)} for {NumberFormat.Convert(step.Cost)} angels (+{NumberFormat.Convert(step.Gain)} at run end)");
             }
-            Next[category] = $"done for this run ({bought} of {plan.Count})";
+            smartDoneStatus = $"done for this run: bought {bought} of {plan.Count}";
+            Next[category] = smartDoneStatus;
             return false;
         }
 

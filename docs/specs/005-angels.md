@@ -275,6 +275,12 @@ Implementation notes:
 - Candidates are the unowned angel upgrades with target `generators` and effect `output` (×intensity, the
   game's `FromPercentCompounding`) or `baseAngelEffectiveness` (+intensity to b, added in
   `PrestigeService.UpdatePrestigeProductionModifier`). Rewards and single-business upgrades are left out.
+- It decides only near the start of a run: while the pending angels are at most 10% of the expected
+  (`AngelSpend.EarlyEnough`), because the model assumes the whole run is still ahead. Turned on mid-run, it
+  waits for the next run (PR 16 review).
+- When the safe buy is on, it waits until the safe buy has decided for this run (PR 16 review).
+- It buys in the game's order: `OnPurchaseSuccess`, then take the angels, so an error in the grant costs
+  nothing (PR 16 review).
 
 ## Risks
 
