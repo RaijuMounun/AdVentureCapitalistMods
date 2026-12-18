@@ -360,6 +360,9 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
   already earned this run: an upgrade multiplies only the rest of the run (`L(T + E₀ + k·E_rest)`), so the plan is
   right at any point, and the 10% guard is gone.
 - The safe buy, the angel managers and the smart spend each write a summary line to `LogOutput.log`.
+- Checked in game (2026-12-19, Earth, around 1e78 angels): every run buys 108-114 angel upgrades and 12 angel
+  managers at once right after the reset, then smart spend decides ("nothing pays this run": everything worth it
+  was already inside the safe 1%). Auto reset keeps going every 17-26 s.
 
 ## Risks
 
