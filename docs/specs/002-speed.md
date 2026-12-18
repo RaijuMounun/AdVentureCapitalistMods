@@ -106,3 +106,14 @@ v0.2:
 | Something else listens to `GENERATOR` and misbehaves | Criterion 7 | Narrow the patch to `CountdownTimer.OnTick` of generator timers |
 | Faster earnings show on a cash leaderboard (`CashLeaderboardScoreProvider` exists) | Note | Out of scope by Eren's rule; noted as account risk |
 | The PlayFab copy of the save shows much faster progress | Note | Same as above; no anti-cheat found so far |
+
+## v0.3: typed multiplier, cap raised to x1,000,000 (Eren, 2026-12-19)
+
+- At the Earth angel wall (3.6e113 angels, pending 1% after 13 minutes), new angels grow with the square root of
+  lifetime earnings, so doubling them needs four times the lifetime earnings: about 17 days at x100. Every
+  business already runs under 0.1 s per cycle, so speed reaches production through `ShortCyclePatch` with no frame
+  cap, and income grows with the multiplier.
+- The Speed tab's presets are x10, x100, x1000, x10000 and x100000, and a text box takes any value from 1 to
+  1,000,000 ("250", "x250", "1e5", "2,5"; `SpeedMath.ParseMultiplier`). `MaxMultiplier` went from 1000 to
+  1,000,000. `ExtraTicks` stays far from overflow (a 1 s frame is 1e7 ticks, times 1e6 is 1e13).
+

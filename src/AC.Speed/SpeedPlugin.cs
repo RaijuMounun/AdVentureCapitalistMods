@@ -16,7 +16,7 @@ namespace AC.Speed
     public sealed class SpeedPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.speed";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;

@@ -5,7 +5,8 @@ namespace AC.Logic
     /// <summary>Math for AC.Speed (spec 002). Ticks are .NET ticks (100 ns), as the game's TimerService uses.</summary>
     public static class SpeedMath
     {
-        public const int MaxMultiplier = 1000;
+        /// <summary>Raised from 1000 (Eren, 2026-12-19): at the angel wall, speed is the lever.</summary>
+        public const int MaxMultiplier = 1_000_000;
 
         /// <summary>
         /// Ticks to add to the business timer channel this frame so it runs <paramref name="multiplier"/> times as
@@ -45,6 +46,21 @@ namespace AC.Logic
             if (!managed || !(cycleSeconds < RealTimeCycleLimit) || !(cyclesCompleted > 1))
                 return 1;
             return Clamp(multiplier);
+        }
+
+        /// <summary>
+        /// A multiplier typed in the Speed tab: "250", "x250", "1e5", "2,5" or "2.5". Null when it is not a number of
+        /// at least 1; above <see cref="MaxMultiplier"/> it is clamped.
+        /// </summary>
+        public static double? ParseMultiplier(string? text)
+        {
+            if (text == null)
+                return null;
+            string t = text.Trim().TrimStart('x', 'X').Replace(',', '.');
+            if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value)
+                || !(value >= 1))
+                return null;
+            return Math.Min(value, MaxMultiplier);
         }
 
         private static double Clamp(double multiplier) =>
