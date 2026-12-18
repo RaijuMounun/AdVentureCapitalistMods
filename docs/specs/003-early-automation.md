@@ -1,6 +1,8 @@
 # Spec 003: Early automation (v0.1)
 
-Status: approved 2026-12-18 with the "cheapest next milestone" rule.
+Status: approved 2026-12-18 with the "cheapest next milestone" rule. Implemented as AC.Auto 0.1.0 (hooks in
+`docs/game-internals.md`, "AC.Auto hooks"); criteria 2, 5, 6 checked in game 2026-12-18 ("AC.Auto 0.1.0 runtime check");
+3, 4, 7, 8, 9 wait for an angel reset or a missing manager. Adds a master switch (F11, default off).
 
 ## Goal
 
@@ -42,6 +44,11 @@ Each enabled action runs every 0.25 s of real time and makes at most one purchas
    - It buys the cheapest of these when it is affordable.
    - A business with no milestone left uses its x1 cost instead.
    - Milestones double speed or multiply profit, so they carry most of the early game.
+
+Safety rules added after review (PR 8): every candidate must be paid in the active planet's cash and have an
+amount above 0; a purchase that fails is skipped for 10 s; a category is turned off only after 20 failing ticks
+in a row. Rule 4 differs from the game's "Next" button only when no milestone is left (the button buys Max, AC.Auto
+buys 1).
 
 Spend guard for rules 2-4: a purchase may cost at most `SpendPercent` of the current cash (default 100%). Lower it to keep a reserve.
 

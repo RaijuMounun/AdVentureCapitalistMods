@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AC.Auto/AC.Auto.csproj" />
     <Project Path="src/AC.Core/AC.Core.csproj" />
     <Project Path="src/AC.Logic/AC.Logic.csproj" />
     <Project Path="src/AC.Speed/AC.Speed.csproj" />
