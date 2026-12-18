@@ -80,6 +80,17 @@ How saving works (decompiled, not traced at runtime):
 - `shared.data` holds `RegisteredPlayfabIDs` (account id), redacted in dumps.
 - IMGUI keys (`Event.current` KeyDown) work; the legacy `Input` question no longer matters for AC.Core.
 
+### AC.Speed runtime check (2026-12-18)
+
+- FPS measured by AC.Speed: 640-700 with the game's own setting and the same with the unlock on. So vsync does
+  not limit this build on Eren's machine (180 Hz monitor), and the per-frame payout cap is about 650 × cycle
+  seconds. The FPS unlock makes no difference here; fixed FPS steps are not needed for now.
+- x10 on the GENERATOR channel: the hockey countdown went 2:23 → 1:32 in about 5 s of real time.
+- After 5 minutes at x10, `TimerStampSaveKey.SaveTime` in a dump was 7 s behind real UTC (the last periodic save),
+  not ahead. Compare: UnityExplorer time scale 100 put it about 2 minutes ahead.
+- Close and relaunch at x10 kept progress (131.3 B → 155.5 B, the gain matches about 70 s of x10 play after the
+  relaunch).
+
 ### Exit crash with BepInEx (2026-12-18)
 
 - Every exit with BepInEx 5.4.23.6 loaded ends in a native crash inside `UnityPlayer.dll`, after Unity's own
