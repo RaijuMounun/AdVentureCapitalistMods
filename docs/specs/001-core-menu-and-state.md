@@ -1,6 +1,6 @@
 # Spec 001: Core, menu and state reader (v0.1)
 
-Status: approved 2026-12-18. Not implemented yet.
+Status: approved 2026-12-18. Step 0 done 2026-12-18 (see `docs/game-internals.md`); code not started.
 
 ## Goal
 
