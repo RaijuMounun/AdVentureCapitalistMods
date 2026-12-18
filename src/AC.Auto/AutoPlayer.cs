@@ -33,6 +33,8 @@ namespace AC.Auto
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private string? goalLoggedFor;
+        private readonly UnownedCache<UpgradeModel> cashUnowned = new UnownedCache<UpgradeModel>(u => u.ID);
+        private readonly UnownedCache<UpgradeModel> angelUnowned = new UnownedCache<UpgradeModel>(u => u.ID);
         private readonly RefreshGate decisionGate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
@@ -383,7 +385,8 @@ namespace AC.Auto
                 Next[category] = "waiting for the upgrade service";
                 return false;
             }
-            var upgrades = service.AllPrimaryCurrencyUpgrades.Where(u => !service.OwnedUpgrades.Contains(u.ID)).ToList();
+            // Cached: the owned ids are a list, and a Contains per upgrade every frame held the game at 50 FPS.
+            var upgrades = cashUnowned.Get(service, service.AllPrimaryCurrencyUpgrades, service.OwnedUpgrades);
             // Filtered by currency in AutoRules: after a planet switch this service and Cash may belong to
             // different planets, and an event planet's upgrades must never be paid from here.
             var candidates = upgrades.Select(u => new Candidate(u.ID, u.UpgradeCost.Amount.ToDouble(), u.UpgradeCost.ID, 1)).ToList();
@@ -431,8 +434,8 @@ namespace AC.Auto
             double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
             string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
             // Only upgrades paid in this planet's angels: after a planet switch the service may still be the old one.
-            var unowned = service.AllPrestigeCurrencyUpgrades
-                .Where(u => !service.OwnedUpgrades.Contains(u.ID) && u.UpgradeCost.ID == angelId)
+            var unowned = angelUnowned.Get(service, service.AllPrestigeCurrencyUpgrades, service.OwnedUpgrades)
+                .Where(u => u.UpgradeCost.ID == angelId)
                 .ToList();
 
             CheckPending(category);
@@ -557,8 +560,8 @@ namespace AC.Auto
                 Next[category] = "skipped: numbers out of double range";
                 return false;
             }
-            var models = service.AllPrestigeCurrencyUpgrades
-                .Where(u => !service.OwnedUpgrades.Contains(u.ID) && u.UpgradeCost.ID == angelId
+            var models = angelUnowned.Get(service, service.AllPrestigeCurrencyUpgrades, service.OwnedUpgrades)
+                .Where(u => u.UpgradeCost.ID == angelId
                     && u.Definition.RewardData == null && u.Definition.ModifierTarget == "generators")
                 .ToList();
             var candidates = models
