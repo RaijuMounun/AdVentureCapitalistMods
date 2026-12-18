@@ -60,7 +60,7 @@ namespace AC.Speed
                 {
                     Id = GameIds.ShortName(m.Definition.ID),
                     Cycle = cycle,
-                    Effective = SpeedMath.EffectiveMultiplier(multiplier, frameRate.Fps, cycle),
+                    Effective = SpeedMath.EffectiveMultiplier(multiplier, frameRate.Fps, cycle, m.IsAutomated()),
                 });
             }
         }

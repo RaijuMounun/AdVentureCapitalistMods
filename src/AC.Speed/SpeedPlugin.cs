@@ -1,5 +1,6 @@
 using System;
 using AC.Core;
+using AC.Logic;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -91,35 +92,23 @@ namespace AC.Speed
 
     /// <summary>
     /// The game turns vsync on during startup (InitSteamActivity) and resets targetFrameRate later
-    /// (InitToastsService), so the unlock is re-applied every frame while it is on.
+    /// (InitToastsService), so the unlock is re-applied every frame while it is on. Turning it off restores the
+    /// game's own setting once.
     /// </summary>
     internal static class FpsUnlock
     {
         private static bool applied;
-        private static int savedVSync = 1;
-        private static int savedTarget = -1;
 
         public static void Apply(bool unlock)
         {
-            if (unlock)
-            {
-                if (!applied)
-                {
-                    savedVSync = QualitySettings.vSyncCount;
-                    savedTarget = Application.targetFrameRate;
-                    applied = true;
-                }
-                if (QualitySettings.vSyncCount != 0)
-                    QualitySettings.vSyncCount = 0;
-                if (Application.targetFrameRate != -1)
-                    Application.targetFrameRate = -1;
-            }
-            else if (applied)
-            {
-                QualitySettings.vSyncCount = savedVSync;
-                Application.targetFrameRate = savedTarget;
-                applied = false;
-            }
+            if (!unlock && !applied)
+                return;
+            var (vSync, target) = FpsMode.Settings(unlock);
+            if (QualitySettings.vSyncCount != vSync)
+                QualitySettings.vSyncCount = vSync;
+            if (Application.targetFrameRate != target)
+                Application.targetFrameRate = target;
+            applied = unlock;
         }
     }
 }

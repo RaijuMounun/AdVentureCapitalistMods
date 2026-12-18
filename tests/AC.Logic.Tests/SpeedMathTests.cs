@@ -16,11 +16,17 @@ public class SpeedMathTests
     [Fact] public void Infinity_IsClampedToMax() => Assert.Equal(100L * (SpeedMath.MaxMultiplier - 1), SpeedMath.ExtraTicks(100, double.PositiveInfinity));
     [Fact] public void MaxIs1000() => Assert.Equal(1000, SpeedMath.MaxMultiplier);
 
-    [Fact] public void LongCycle_GetsFullMultiplier() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 3));
-    [Fact] public void ShortCycle_CappedByFrames() => Assert.Equal(90, SpeedMath.EffectiveMultiplier(100, 180, 0.5), 9);
-    [Fact] public void ExactlyAtCap_IsMultiplier() => Assert.Equal(90, SpeedMath.EffectiveMultiplier(90, 180, 0.5), 9);
-    [Fact] public void CapBelowOne_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(10, 1, 0.1));
-    [Fact] public void MultiplierBelowOne_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(0.5, 180, 3));
-    [Fact] public void ZeroFps_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(10, 0, 3));
-    [Fact] public void NaN_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(double.NaN, 180, 3));
+    [Fact] public void LongCycle_GetsFullMultiplier() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 3, false));
+    [Fact] public void ShortCycle_CappedByFrames() => Assert.Equal(90, SpeedMath.EffectiveMultiplier(100, 180, 0.5, false), 9);
+    [Fact] public void ExactlyAtCap_IsMultiplier() => Assert.Equal(90, SpeedMath.EffectiveMultiplier(90, 180, 0.5, false), 9);
+    [Fact] public void CapBelowOne_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(10, 1, 0.1, false));
+    [Fact] public void MultiplierBelowOne_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(0.5, 180, 3, false));
+    [Fact] public void ZeroFps_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(10, 0, 3, false));
+    [Fact] public void NaN_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(double.NaN, 180, 3, false));
+
+    // Review findings on PR 5.
+    [Fact] public void Effective_IsClampedToMax() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.EffectiveMultiplier(5000, 180, 60, false));
+    [Fact] public void ManagedUnderTenthSecond_IsNotSpedUp() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(10, 180, 0.05, true));
+    [Fact] public void ManagedAtTenthSecond_IsSpedUp() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 0.1, true), 9);
+    [Fact] public void UnmanagedUnderTenthSecond_IsSpedUp() => Assert.Equal(9, SpeedMath.EffectiveMultiplier(10, 180, 0.05, false), 9);
 }

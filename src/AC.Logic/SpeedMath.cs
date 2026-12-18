@@ -21,11 +21,15 @@ namespace AC.Logic
 
         /// <summary>
         /// The speed a business really gets: it pays out at most once per frame, so at most fps × cycle length
-        /// times real speed. Never below 1.
+        /// times real speed, and never above <see cref="MaxMultiplier"/>. Managed businesses with a cycle under
+        /// 0.1 s run on a real-time interval instead of the timer (GeneratorService.SetUpTimerSubscriptions), so
+        /// they are not sped up. Never below 1.
         /// </summary>
-        public static double EffectiveMultiplier(double multiplier, double fps, double cycleSeconds)
+        public static double EffectiveMultiplier(double multiplier, double fps, double cycleSeconds, bool managed)
         {
-            double effective = Math.Min(multiplier, fps * cycleSeconds);
+            if (managed && cycleSeconds < 0.1)
+                return 1;
+            double effective = Math.Min(Math.Min(multiplier, MaxMultiplier), fps * cycleSeconds);
             return double.IsNaN(effective) ? 1 : Math.Max(1, effective);
         }
     }
