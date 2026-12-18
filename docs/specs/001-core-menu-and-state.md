@@ -1,7 +1,7 @@
 # Spec 001: Core, menu and state reader (v0.1)
 
-Status: approved 2026-12-18. Implemented (AC.Core 0.1.0). Criteria 1, 2, 3, 4, 5, 7 pass. 6 (click-through) failed
-with the EventSystem approach, fixed with a raycast block, waiting for Eren's re-test. 8: progress kept, but every
+Status: approved 2026-12-18. Implemented (AC.Core 0.1.0). Criteria 1-7 pass (6 after switching from disabling the EventSystem
+to a raycast block; Eren re-tested 2026-12-18). 8: progress kept, but every
 exit crashes; caused by BepInEx itself, the save is written first (see `docs/game-internals.md`). Open questions from step 0.4 answered in `docs/game-internals.md`, "Runtime findings".
 
 ## Goal
