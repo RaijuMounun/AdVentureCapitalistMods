@@ -94,6 +94,26 @@ How saving works (decompiled, not traced at runtime):
 - Close and relaunch at x10 kept progress (131.3 B → 155.5 B, the gain matches about 70 s of x10 play after the
   relaunch).
 
+### AC.Auto hooks (spec 003 step 0, from decompiled code)
+
+- `InitGeneratorUIActivity` owns the business buttons. Captured by a postfix on its private
+  `BuildGeneratorViewModels` (runs again on planet switch). Its private fields give `generatorService`,
+  `managerService`, `modifierService`, `unlockService`, `buyMultiplierService` and `primaryCurrencyModel` (cash).
+- Buy a business: `GeneratorService.GetPredictedCost(modifierGroups[Generator].Value, {"generators", id}, model,
+  owned, bonusOwned, buyState, purchaseAmount, cash, nextUnlockCost, costPostFix, isPurchasable)` sets the amount and
+  returns the cost; then private `PurchaseAction(model, amount, cost, perSecond, produce)` checks cash, removes it
+  and adds the units. The buy states (x1, x10, x100, Next, Max) are the private list
+  `BuyMultiplierService.multiplierStates`; "Next" buys up to `UnlockService.NextUnlock[id]` (0 = no milestone
+  left, then it falls back to Max).
+- `GetPredictedCost` calls `nextUnlockCost.ToReactiveProperty()`: passing the live `NextUnlock` property leaves a
+  subscription per call, so AC.Auto passes `Observable.Return(next)`.
+- Run a business: private `ProduceAction(model)` = `Timer.ResetDuration(); IsRunning = true`.
+- Managers: `ManagerService.AvailableExchangeModels` (cash ones have `Cost.ID == cash id`),
+  `AttemptManagerPurchase(model, contexts)` (async; also guards on availability).
+- Upgrades: `UpgradeService.AllPrimaryCurrencyUpgrades` minus `OwnedUpgrades`, `AttemptUpgradePurchase(model,
+  contexts)` (async). Captured by a postfix on `UpgradeService.Init`. The game also has
+  `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency` (the "buy all" button, once unlocked).
+
 ### AC.Speed 0.2.0 runtime check (2026-12-18)
 
 - Short cycles: lemon, news, car, pizza and donut were all managed with cycles under 0.1 s (they earn most of the

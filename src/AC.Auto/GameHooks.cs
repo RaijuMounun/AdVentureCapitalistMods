@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using HyperDrive.BigMath;
+using Scaffold;
+using Scaffold.Generators;
+using Scaffold.Inventory;
+using Scaffold.Managers;
+using Scaffold.Modifiers;
+using Scaffold.UI;
+using Scaffold.Unlocks;
+using Scaffold.Upgrades;
+using UniRx;
+
+namespace AC.Auto
+{
+    /// <summary>
+    /// The game's own purchase paths (spec 003, docs/game-internals.md "AC.Auto hooks"). The generator UI activity
+    /// owns the business buy and run actions and the services AC.Auto needs; it is captured when it builds its view
+    /// models, again on every planet switch.
+    /// </summary>
+    internal static class GameHooks
+    {
+        internal static InitGeneratorUIActivity? Activity;
+        internal static UpgradeService? Upgrades;
+
+        private static readonly MethodInfo PurchaseAction = AccessTools.Method(typeof(InitGeneratorUIActivity), "PurchaseAction");
+        private static readonly MethodInfo ProduceAction = AccessTools.Method(typeof(InitGeneratorUIActivity), "ProduceAction");
+
+        private static T Field<T>(string name) => Traverse.Create(Activity).Field<T>(name).Value;
+
+        internal static bool Ready => Activity != null;
+        internal static GeneratorService Generators => Field<GeneratorService>("generatorService");
+        internal static ManagerService Managers => Field<ManagerService>("managerService");
+        internal static InventoryItemModel Cash => Field<InventoryItemModel>("primaryCurrencyModel");
+        private static ModifierService Modifiers => Field<ModifierService>("modifierService");
+        private static UnlockService Unlocks => Field<UnlockService>("unlockService");
+        private static BuyMultiplierService BuyMultiplier => Field<BuyMultiplierService>("buyMultiplierService");
+
+        /// <summary>The next unlock milestone of a business, 0 when it has none left.</summary>
+        internal static BigDouble NextMilestone(GeneratorModel model) =>
+            Unlocks.NextUnlock.TryGetValue(model.Definition.ID, out var next) ? next.Value?.Definition.UnlockAmount ?? 0 : 0;
+
+        /// <summary>
+        /// Cost and amount to reach the next milestone, from the game's own GetPredictedCost with its "Next" buy
+        /// state, or one unit when no milestone is left. null when the game has no such buy state.
+        /// </summary>
+        internal static (BigDouble cost, BigDouble amount)? MilestoneCost(GeneratorModel model)
+        {
+            BigDouble next = NextMilestone(model);
+            var states = Traverse.Create(BuyMultiplier).Field<List<BuyMultiplierState>>("multiplierStates").Value;
+            BuyMultiplierState? state = next > 0
+                ? states.FirstOrDefault(s => s.MultiplierBehavior == Behavior.Next)
+                : states.FirstOrDefault(s => s.MultiplierBehavior == Behavior.Numeric && s.Multiplier == 1);
+            if (state == null)
+                return null;
+            var amount = new ReactiveProperty<BigDouble>(1);
+            // A completed observable, not the UnlockService property: GetPredictedCost calls ToReactiveProperty on it,
+            // which would leave a live subscription behind on every call.
+            BigDouble cost = Generators.GetPredictedCost(
+                Modifiers.ModifierGroups[ModifierGroupType.Generator].Value,
+                new[] { "generators", model.Definition.ID },
+                model,
+                model.InventoryItemModel.Current.Value,
+                model.BonusQuantityOwned.Value,
+                state,
+                amount,
+                Cash.Current.Value,
+                Observable.Return(next),
+                new ReactiveProperty<string>(),
+                new ReactiveProperty<bool>());
+            return (cost, amount.Value);
+        }
+
+        internal static void Buy(GeneratorModel model, BigDouble amount, BigDouble cost) =>
+            PurchaseAction.Invoke(Activity, new object[] { model, amount, cost, new ReactiveProperty<BigDouble>(), new ReactiveProperty<BigDouble>() });
+
+        internal static void Run(GeneratorModel model) => ProduceAction.Invoke(Activity, new object[] { model });
+    }
+
+    [HarmonyPatch(typeof(InitGeneratorUIActivity), "BuildGeneratorViewModels")]
+    internal static class CaptureGeneratorUI
+    {
+        private static void Postfix(InitGeneratorUIActivity __instance)
+        {
+            GameHooks.Activity = __instance;
+            AutoPlugin.Log.LogInfo("Captured generator UI");
+        }
+    }
+
+    [HarmonyPatch(typeof(UpgradeService), nameof(UpgradeService.Init))]
+    internal static class CaptureUpgradeService
+    {
+        private static void Postfix(UpgradeService __instance)
+        {
+            GameHooks.Upgrades = __instance;
+            AutoPlugin.Log.LogInfo("Captured UpgradeService");
+        }
+    }
+}

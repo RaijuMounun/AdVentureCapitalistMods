@@ -1,6 +1,7 @@
 # Spec 003: Early automation (v0.1)
 
-Status: approved 2026-12-18 with the "cheapest next milestone" rule.
+Status: approved 2026-12-18 with the "cheapest next milestone" rule. Implemented as AC.Auto 0.1.0 (hooks in
+`docs/game-internals.md`, "AC.Auto hooks"); in-game checks pending. Adds a master switch (F11, default off).
 
 ## Goal
 

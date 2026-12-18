@@ -1,0 +1,52 @@
+using UnityEngine;
+
+namespace AC.Auto
+{
+    internal sealed class AutoTab
+    {
+        private readonly AutoPlayer player;
+
+        public AutoTab(AutoPlayer player)
+        {
+            this.player = player;
+        }
+
+        public void Draw()
+        {
+            AutoPlugin.Enabled.Value = GUILayout.Toggle(AutoPlugin.Enabled.Value, " AC.Auto on (F11)");
+            AutoPlugin.DryRun.Value = GUILayout.Toggle(AutoPlugin.DryRun.Value, " Dry run (decide and show, buy nothing)");
+            GUILayout.Label("Status: " + player.Status);
+            GUILayout.Space(4);
+
+            Row(AutoPlayer.Category.Run, AutoPlugin.RunBusinesses, "Run businesses without a manager");
+            Row(AutoPlayer.Category.Managers, AutoPlugin.BuyManagers, "Buy cash managers");
+            Row(AutoPlayer.Category.Upgrades, AutoPlugin.BuyUpgrades, "Buy cash upgrades");
+            Row(AutoPlayer.Category.Businesses, AutoPlugin.BuyBusinesses, "Buy businesses (cheapest next milestone)");
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Spend at most {AutoPlugin.SpendPercent.Value:0}% of cash per purchase", GUILayout.Width(280));
+            AutoPlugin.SpendPercent.Value = Mathf.Round(GUILayout.HorizontalSlider(AutoPlugin.SpendPercent.Value, 1, 100, GUILayout.Width(160)));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
+
+            GUILayout.Label("Last actions:");
+            foreach (string entry in player.Log.Entries)
+                GUILayout.Label(entry);
+        }
+
+        private void Row(AutoPlayer.Category category, BepInEx.Configuration.ConfigEntry<bool> entry, string text)
+        {
+            GUILayout.BeginHorizontal();
+            entry.Value = GUILayout.Toggle(entry.Value, " " + text, GUILayout.Width(300));
+            if (player.Next.TryGetValue(category, out var next))
+            {
+                var old = GUI.color;
+                if (player.IsBroken(category))
+                    GUI.color = Color.red;
+                GUILayout.Label("next: " + next);
+                GUI.color = old;
+            }
+            GUILayout.EndHorizontal();
+        }
+    }
+}
