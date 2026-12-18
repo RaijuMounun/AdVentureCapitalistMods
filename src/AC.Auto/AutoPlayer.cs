@@ -55,6 +55,8 @@ namespace AC.Auto
         private string? lastRunKey;
         private bool startKnown;
         private double segmentStart;
+        private double earnedAtSegmentStart;
+        private bool startEstimated;
         private double lastSeen = double.NegativeInfinity;
         private string? smartDoneRun;
         private string smartDoneStatus = "";
@@ -235,11 +237,26 @@ namespace AC.Auto
             if (now - lastSeen > 30)
                 lastRunKey = null;
             lastSeen = now;
+            double earned = prestige.GetTotalPrimaryCurrencyEarnedThisPrestige().ToDouble();
             if (runKey != lastRunKey)
             {
                 startKnown = lastRunKey == planet + ":" + (resets - 1);
+                startEstimated = false;
                 segmentStart = now;
+                earnedAtSegmentStart = earned;
                 lastRunKey = runKey;
+            }
+            if (!startKnown)
+            {
+                // Back-date the run start from the game's own earnings (RunEstimate), so R(t) decides after a launch too.
+                double before = RunEstimate.SecondsBefore(earnedAtSegmentStart, earned, now - segmentStart);
+                if (!double.IsNaN(before))
+                {
+                    segmentStart -= before;
+                    startKnown = true;
+                    startEstimated = true;
+                    AutoPlugin.Log.LogInfo($"AC.Auto run start estimated: the run on {runKey} had been going {before:0}s when AC.Auto started watching");
+                }
             }
             double runSeconds = now - segmentStart;
             double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
@@ -256,10 +273,10 @@ namespace AC.Auto
             }
             bool due = resetTimer.Observe(runKey, runSeconds, rate, pending, angels, startKnown);
             string state = !startKnown
-                ? $"run start unknown (launch or planet switch): reset when pending >= angels ({NumberFormat.Convert(pendingBig)} now)"
+                ? $"run start unknown (launch or planet switch): measuring income for {RunEstimate.MinWatchSeconds:0}s"
                 : double.IsNaN(resetTimer.PeakRate)
-                    ? $"run {runSeconds:0}s, no R yet"
-                    : $"run {runSeconds:0}s, R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
+                    ? $"run {runSeconds:0}s{(startEstimated ? " (estimated)" : "")}, no R yet"
+                    : $"run {runSeconds:0}s{(startEstimated ? " (estimated)" : "")}, R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
             Next[category] = state;
             if (!due)
                 return false;
