@@ -131,6 +131,8 @@ namespace AC.Auto
                 ["target"] = u.Definition.ModifierTarget,
                 ["effect"] = u.Definition.ModifierEffect,
                 ["intensity"] = u.Definition.ModifierIntensity,
+                ["reward"] = u.Definition.RewardData?.RewardID,
+                ["rewardAmount"] = u.Definition.RewardData?.Amount.ToString(),
                 ["owned"] = service.OwnedUpgrades.Contains(u.ID),
             }));
 

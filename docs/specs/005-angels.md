@@ -224,6 +224,48 @@ Known limits (PR 15 review): the fallback checks each item against 1% of the ang
 falls after every buy, so it can stop a little earlier than the game's button (it never buys more). Turning on
 dry run mid-queue pauses it (`SafeAngelQueue`, tested).
 
+## Phase 4b: spend angels when the run ends with more (design, for Eren's approval)
+
+### What the table holds (Earth, dumped 2026-12-18 with the reward fields)
+
+| Kind | Count | Example | Verdict |
+|---|---|---|---|
+| Output ×N for **all** businesses | 19 | 0060 ×5 at 1e9, 0061 ×9 at 1e11, 0074 ×11 at 1e12 | candidates |
+| Angel effectiveness +Δb | 4 | 0058 +0.02 at 1e5, 0059 +0.02 at 1e8, 0137 +0.1 at 1e33 | candidates |
+| Output ×N for **one** business | 90 | 0087 news ×3 at 2.5e14 | later: needs each business's income share; the cheapest is far away |
+| Reward: free businesses | 81 | 0062 +10 news at 2.5e7 | never: +10 units on top of hundreds is worth almost nothing |
+
+### The rule (AC.Logic `AngelSpend`, tested)
+
+Buy an upgrade only if the run then ends with **more angels on hand**. With A angels on hand, cost c, lifetime
+cash before the run T, the expected pending angels at the reset P, bonus per angel b and Δb, and output ×g:
+
+- Lifetime angels `L(x) = rate × sqrt(9x / 1e11) / 2` (no floor, for the estimate).
+- The run's expected earnings: `E = L⁻¹(L(T) + P) − T`.
+- The upgrade scales them by `k = g × (1 + (A − c)(b + Δb)) / (1 + A b)`.
+- Ends with `A − c + L(T + kE) − L(T)` instead of `A + P`. Buy if that is larger.
+- Greedy: buy the best gain, recompute with the new A, b and k, and repeat until no gain is positive.
+
+Inputs and guesses:
+
+- P is a forecast: `ExpectedRunGain × A`, default 1.0 (the run doubles the angels). The phase 2 baseline
+  peaked at P = 1.37 A, so 1.0 is on the careful side. Phase 5 can replace it with the measured R(t) peak.
+- b is the current bonus per angel. It rises during a run (cash upgrades raise it), so effectiveness upgrades
+  are, if anything, undervalued early in a run.
+- Buying a ×5 for all businesses pays even at about 40% of the angels on hand when P = A. So 4b will spend
+  much more than the 1% safe button. That is the point, and the risk.
+
+### How it buys
+
+- Once per run, after the safe buy, live only (dry run logs "would buy X: +N angels at run end").
+- It calls what the game's own quick buy does: `prestigeCurrencyModel.Remove(cost)` then
+  `UpgradeService.OnPurchaseSuccess(model)`. That skips the "spend angels?" popup, which
+  `AttemptUpgradePurchase` shows above 1%.
+- Toggle `SpendAngelsSmart`, default off. Guard: never spend more than `MaxAngelSpendPercent` (default 50%)
+  of the angels on hand in one run.
+- Done when: dry run on Earth logs the plan with the numbers; live, the angels drop by the plan's cost and the
+  output multiplier rises; nothing repeats in the same run.
+
 ## Risks
 
 | Risk | Handling |
