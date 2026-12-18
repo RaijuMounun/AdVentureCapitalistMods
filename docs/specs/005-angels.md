@@ -380,3 +380,13 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
    baseline ramp)? Or reset right now and skip the baseline?
 2. Ad-boosted angels: never (recommended: the plain claim only).
 3. Once auto reset is trusted, may it reset while you are away from the PC?
+
+## Fix: auto reset stalled after every launch (Eren, 2026-12-19)
+
+Eren saw angels stop growing. After a launch or a planet switch AC.Auto had not seen the run start, so the reset
+fell back to "pending >= angels". At the Earth wall (3.6e113 angels, pending 1% after 13 minutes) that takes days,
+and every restart (there were many that day) started the wait again. Now AC.Auto watches the game's
+"earned this run" for 10 s, takes the income from it, and back-dates the run start by earned / income
+(`RunEstimate.SecondsBefore`). R(t) then decides as usual; the reset row shows "(estimated)". Income grows during a
+run, so the estimate is a lower bound: at worst the reset waits a little longer than the true peak.
+
