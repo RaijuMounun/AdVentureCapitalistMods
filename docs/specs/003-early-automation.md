@@ -60,6 +60,13 @@ Alternatives to rule 4, if Eren prefers one:
 | Best payback (cost ÷ income gained) | Closer to optimal | Needs a model of milestone rewards (speed x2, profit xN, bonuses for all businesses), and more code to test |
 | Cheapest single unit | Simplest | Spreads cash thin and reaches milestones slowly |
 
+## Events (v0.2, Eren 2026-12-18)
+
+AC.Auto works on the open planet with that planet's own cash. On an event planet
+(`BalanceSwitchService.IsActiveBalanceAnEvent()`) it pauses unless **Run on events** is on (default off). On an
+event it spends the event's run cash only, the same way as on Earth; event tokens and rewards are never touched.
+The setting may be removed once events are known to work.
+
 ## Auto tab (F8 menu)
 
 | Control | Default |
