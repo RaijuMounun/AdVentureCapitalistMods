@@ -15,6 +15,7 @@ namespace AC.Auto
         {
             AutoPlugin.Enabled.Value = GUILayout.Toggle(AutoPlugin.Enabled.Value, " AC.Auto on (F11)");
             AutoPlugin.DryRun.Value = GUILayout.Toggle(AutoPlugin.DryRun.Value, " Dry run (decide and show, buy nothing)");
+            AutoPlugin.RunOnEvents.Value = GUILayout.Toggle(AutoPlugin.RunOnEvents.Value, " Run on events");
             GUILayout.Label("Status: " + player.Status);
             GUILayout.Space(4);
 

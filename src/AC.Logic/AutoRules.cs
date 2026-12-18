@@ -27,6 +27,9 @@ namespace AC.Logic
     /// <summary>Decision rules for AC.Auto (spec 003).</summary>
     public static class AutoRules
     {
+        /// <summary>Event planets are paused unless "Run on events" is on (Eren, 2026-12-18).</summary>
+        public static bool AllowedHere(bool isEvent, bool runOnEvents) => !isEvent || runOnEvents;
+
         /// <summary>The most one purchase may cost: <paramref name="percent"/> of cash, percent clamped to 1..100.</summary>
         public static double SpendLimit(double cash, double percent)
         {

@@ -123,6 +123,14 @@ How saving works (decompiled, not traced at runtime):
   news x15 for $15.9 Qa, and the game shows news 225/250 (was 210/225): the milestone was reached.
 - Upgrade and manager ids are internal (`0017`, `discount`); display names are a later nicety.
 
+### AC.Auto 0.2.0 on an event (2026-12-18, "Mükemmel Macera")
+
+- Run on events off: status "paused: event planet", nothing bought. On: bought event businesses with the event's
+  own cash (razor, soap, dino, horse, camel, box, ...) and event cash upgrade 0004; event managers "nothing left".
+- Eren also ran it on the event and saw no problems. Entering an event can show the game's tutorial and the
+  "welcome back" offline popup; AC.Auto keeps buying behind them.
+- The Adventures menu (Etkinlik button) has a "Mini Oyunlar" tab: the starting point for mini game bots.
+
 ### AC.Speed 0.2.0 runtime check (2026-12-18)
 
 - Short cycles: lemon, news, car, pizza and donut were all managed with cycles under 0.1 s (they earn most of the

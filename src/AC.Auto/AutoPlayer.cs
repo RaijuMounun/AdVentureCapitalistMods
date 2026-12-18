@@ -52,6 +52,13 @@ namespace AC.Auto
                 Status = "waiting for the game";
                 return;
             }
+            bool isEvent = GameServices.Balance?.IsActiveBalanceAnEvent() ?? false;
+            if (!AutoRules.AllowedHere(isEvent, AutoPlugin.RunOnEvents.Value))
+            {
+                Status = "paused: event planet (turn on Run on events)";
+                Next.Clear();
+                return;
+            }
             Status = AutoPlugin.DryRun.Value ? "dry run: buys nothing" : "on";
 
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses);
