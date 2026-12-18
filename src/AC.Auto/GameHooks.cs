@@ -1,3 +1,4 @@
+using AC.Core;
 using IdleEngine.TaskBasedEvents;
 using Scaffold.Goals;
 using HyperDrive.GrantRewards;
@@ -82,6 +83,9 @@ namespace AC.Auto
 
         /// <summary>The event's task service (spec 007 part A); rebuilt per event planet, the latest wins.</summary>
         internal static TaskBasedEventService? EventTasks { get; set; }
+
+        /// <summary>The planet that was active when EventTasks was created.</summary>
+        internal static string? EventTasksPlanet { get; set; }
 
         /// <summary>The goal service the game shows: the event one on an event planet (InitUIActivity's rule).</summary>
         internal static BaseGoalService? Goals(bool isEvent) => isEvent ? EventGoals : PlanetGoals;
@@ -183,7 +187,8 @@ namespace AC.Auto
         private static void Postfix(TaskBasedEventService __instance)
         {
             GameHooks.EventTasks = __instance;
-            AutoPlugin.Log.LogInfo("Captured TaskBasedEventService");
+            GameHooks.EventTasksPlanet = GameServices.Balance?.ActivePlanetName;
+            AutoPlugin.Log.LogInfo($"Captured TaskBasedEventService for {GameHooks.EventTasksPlanet}");
         }
     }
 

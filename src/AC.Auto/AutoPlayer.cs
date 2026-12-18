@@ -134,8 +134,9 @@ namespace AC.Auto
             var service = GameHooks.Goals(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false);
             if (service == null || GameHooks.Managers == null)
             {
+                // Event tasks do not need the goal service (PR 21 review).
                 Next[category] = "waiting for the goals";
-                return false;
+                return ClaimEventTask(category);
             }
             var models = service.ActiveGoals.ToList();
             var goals = models.Select(g => new GoalClaims.Goal(g.ID, g.Status == GoalStatus.Completed,
@@ -170,6 +171,11 @@ namespace AC.Auto
             var service = GameHooks.EventTasks;
             if (!(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false) || service == null)
                 return false;
+            if (!TaskClaims.ServiceIsCurrent(GameHooks.EventTasksPlanet, GameServices.Balance?.ActivePlanetName))
+            {
+                Next[category] += "; event tasks: waiting for this event's task list";
+                return false;
+            }
             var models = service.GetAllActiveTasks().ToList();
             // The game's own test in ClaimTask: Progress + 0.001 >= Goal.
             var tasks = models.Select(t => new TaskClaims.Task(t.ID, !(t.Progress.Value + new BigDouble(0.001) < t.Goal), t.IsFailed.Value)).ToList();

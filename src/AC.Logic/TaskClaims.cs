@@ -24,6 +24,13 @@ namespace AC.Logic
             public bool Failed { get; }
         }
 
+        /// <summary>
+        /// The captured task service belongs to the planet that was active when the game created it. After a switch
+        /// to another event it is stale until that event's own service is created (PR 21 review).
+        /// </summary>
+        public static bool ServiceIsCurrent(string? capturedFor, string? activePlanet) =>
+            capturedFor != null && capturedFor == activePlanet;
+
         /// <summary>The first finished task that did not fail, or null. One per tick: a claim draws a new task.</summary>
         public static string? Pick(IReadOnlyList<Task> tasks) => tasks.FirstOrDefault(t => t.Done && !t.Failed)?.Id;
 

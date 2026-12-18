@@ -19,4 +19,15 @@ public class TaskClaimsTests
     [Fact] public void Status_Nothing() => Assert.Equal("event tasks: nothing to claim (2 in progress)", TaskClaims.Status(new[] { T("a", false), T("b", false, true) }));
 
     [Fact] public void Status_Claimable() => Assert.Equal("event tasks: 2 to claim", TaskClaims.Status(new[] { T("a"), T("b"), T("c", false), T("d", failed: true) }));
+
+    // PR 21 review: the captured service belongs to the planet active when it was created. After a switch to
+    // another event, until that event's service is created, the old one must not be used.
+    [Theory]
+    [InlineData("eventA", "eventA", true)]
+    [InlineData("eventA", "eventB", false)]
+    [InlineData(null, "eventA", false)]
+    [InlineData("eventA", null, false)]
+    [InlineData(null, null, false)]
+    public void ServiceIsCurrent(string? capturedFor, string? active, bool current)
+        => Assert.Equal(current, TaskClaims.ServiceIsCurrent(capturedFor, active));
 }
