@@ -319,6 +319,18 @@ Eren (2026-12-18): it may reset unattended once its dry run looks right.
 - Done when: in reset dry run, "would reset" appears near the R peak on Earth; live, AC.Auto resets there, the
   angels rise by the pending amount, and the next run starts on its own (safe buy, smart spend, ramp).
 
+Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
+
+- After a launch, the run start was unknown: `would reset now: +45,058 billion angels, pending >= angels (run
+  start unknown)` 10 s in. Live, it reset; the next run's start was known.
+- Peak rule in reset dry run: R rose to a peak of 123.9 ln/h at run second 36, the row logged `would reset now:
+  +212,755 billion angels, R peaked 6s ago` at second 42, and R fell to 89.6 by second 77.
+- Live, unattended: 10 resets in about 2 minutes, runs of 10-17 s (the 10 s minimum often binds), each
+  followed on its own by the safe buy, the smart spend and the ramp. Angels on hand went from 3.99e8 to
+  2.05e16; the bonus per angel reached 0.125 as smart spend bought the effectiveness upgrades.
+- The minimum run time now decides many resets. Whether a lower minimum pays is a later tuning question
+  (phase 6 or a config change), not a bug.
+
 ## Risks
 
 | Risk | Handling |
