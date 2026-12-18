@@ -28,7 +28,7 @@ namespace AC.Logic
         public static double EffectiveMultiplier(double multiplier, double fps, double cycleSeconds, bool managed)
         {
             if (managed && cycleSeconds < RealTimeCycleLimit)
-                return ProductionScale(multiplier, cycleSeconds, managed);
+                return Clamp(multiplier);
             double effective = Math.Min(Math.Min(multiplier, MaxMultiplier), fps * cycleSeconds);
             return double.IsNaN(effective) ? 1 : Math.Max(1, effective);
         }
@@ -36,14 +36,19 @@ namespace AC.Logic
         /// <summary>
         /// Factor for GeneratorService.GetGeneratorProduction's cyclesCompleted. Only managed businesses with a cycle
         /// under 0.1 s, which GeneratorService.SetUpTimerSubscriptions pays every 0.1 s of real time instead of
-        /// through the timer; everything else is already sped up by the timer and gets 1.
+        /// through the timer; everything else is already sped up by the timer and gets 1. The interval pays
+        /// 0.1 / Duration (more than 1) cycles; a call with exactly 1 cycle is the timer path (right after a manager
+        /// is bought or an upgrade drops the cycle under 0.1 s), already sped up, so it gets 1 too.
         /// </summary>
-        public static double ProductionScale(double multiplier, double cycleSeconds, bool managed)
+        public static double ProductionScale(double multiplier, double cycleSeconds, bool managed, double cyclesCompleted)
         {
-            if (!managed || !(cycleSeconds < RealTimeCycleLimit))
+            if (!managed || !(cycleSeconds < RealTimeCycleLimit) || !(cyclesCompleted > 1))
                 return 1;
-            return double.IsNaN(multiplier) ? 1 : Math.Max(1, Math.Min(multiplier, MaxMultiplier));
+            return Clamp(multiplier);
         }
+
+        private static double Clamp(double multiplier) =>
+            double.IsNaN(multiplier) ? 1 : Math.Max(1, Math.Min(multiplier, MaxMultiplier));
 
         /// <summary>The game's own threshold (GeneratorService.SetUpTimerSubscriptions: Timer.Duration &lt; 0.1).</summary>
         public const double RealTimeCycleLimit = 0.1;

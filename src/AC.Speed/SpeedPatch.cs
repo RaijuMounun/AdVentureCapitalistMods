@@ -51,7 +51,7 @@ namespace AC.Speed
             try
             {
                 cyclesCompleted *= SpeedMath.ProductionScale(
-                    SpeedPlugin.Multiplier.Value, generatorModel.Timer.Duration, generatorModel.IsAutomated());
+                    SpeedPlugin.Multiplier.Value, generatorModel.Timer.Duration, generatorModel.IsAutomated(), cyclesCompleted);
             }
             catch (Exception e)
             {

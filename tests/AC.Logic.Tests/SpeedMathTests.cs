@@ -33,10 +33,15 @@ public class SpeedMathTests
     [Fact] public void ManagedAtTenthSecond_IsSpedUp() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 0.1, true), 9);
     [Fact] public void UnmanagedUnderTenthSecond_IsSpedUp() => Assert.Equal(9, SpeedMath.EffectiveMultiplier(10, 180, 0.05, false), 9);
 
-    [Fact] public void Production_ManagedShortCycle_IsMultiplied() => Assert.Equal(10, SpeedMath.ProductionScale(10, 0.05, true));
-    [Fact] public void Production_ManagedAtTenthSecond_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(10, 0.1, true));
-    [Fact] public void Production_UnmanagedShortCycle_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(10, 0.05, false));
-    [Fact] public void Production_IsClamped() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.ProductionScale(1e9, 0.05, true));
-    [Fact] public void Production_BelowOne_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(0.5, 0.05, true));
-    [Fact] public void Production_NaN_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(double.NaN, 0.05, true));
+    [Fact] public void Production_ManagedShortCycle_IsMultiplied() => Assert.Equal(10, SpeedMath.ProductionScale(10, 0.05, true, 2.0));
+    [Fact] public void Production_ManagedAtTenthSecond_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(10, 0.1, true, 2.0));
+    [Fact] public void Production_UnmanagedShortCycle_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(10, 0.05, false, 2.0));
+    [Fact] public void Production_IsClamped() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.ProductionScale(1e9, 0.05, true, 2.0));
+    [Fact] public void Production_BelowOne_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(0.5, 0.05, true, 2.0));
+    [Fact] public void Production_NaN_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(double.NaN, 0.05, true, 2.0));
+    // Review finding on PR 6: the timer path pays exactly 1 cycle (already sped up by the timer); only the
+    // real-time interval path (0.1 / Duration > 1 cycles) is scaled.
+    [Fact] public void Production_TimerPathPayout_IsOne() => Assert.Equal(1, SpeedMath.ProductionScale(10, 0.05, true, 1.0));
+    [Fact] public void Production_JustOverOneCycle_IsMultiplied() => Assert.Equal(10, SpeedMath.ProductionScale(10, 0.05, true, 1.0001));
+    [Fact] public void ManagedAtTenthSecond_StaysOnTheFrameCap() => Assert.Equal(3, SpeedMath.EffectiveMultiplier(10, 30, 0.1, true), 9);
 }

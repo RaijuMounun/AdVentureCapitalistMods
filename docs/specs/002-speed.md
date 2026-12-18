@@ -56,7 +56,8 @@ Rejected alternatives:
 5. **Short cycles.** A managed business whose cycle is under 0.1 s leaves the timer: `GeneratorService` pays it
    `GetGeneratorProduction(model, 0.1 / Duration)` every 0.1 s of real time instead. A Harmony prefix on
    `GetGeneratorProduction` multiplies `cyclesCompleted` by the multiplier for exactly those businesses
-   (`Timer.Duration < 0.1` and managed), so they speed up too. Money still comes from the game's own payout path.
+   (`Timer.Duration < 0.1`, managed, and more than 1 cycle: the timer path pays exactly 1 and is already sped up),
+   so they speed up too. Money still comes from the game's own payout path.
 6. **FPS steps.** Unlocked runs at 600-680 FPS on Eren's machine, so the FPS option becomes a row:
    game default (vsync, 180 Hz here), 240, 360, 480, unlimited. Config `FpsLimit` (0 = game default,
    -1 = unlimited) replaces `UnlockFps`.
@@ -88,8 +89,8 @@ Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `FpsLimit
    real UTC time (the bug we are avoiding).
 5. Close and reopen the game (normal close): progress is kept; offline earnings look normal (not 10×).
 6. Setting UnityExplorer's time scale to 2 shows the red warning in the Speed tab.
-8. With FPS unlocked, the Speed tab shows the measured FPS; the number goes into `docs/game-internals.md`.
 7. Ad cooldowns and event timers still run at real speed (spot check).
+8. With FPS unlocked, the Speed tab shows the measured FPS; the number goes into `docs/game-internals.md`.
 
 v0.2:
 
