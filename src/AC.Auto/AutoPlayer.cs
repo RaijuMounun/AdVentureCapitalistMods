@@ -26,7 +26,7 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, Businesses }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
@@ -37,6 +37,10 @@ namespace AC.Auto
         private readonly Dictionary<Category, float> heldUntil = new Dictionary<Category, float>();
         private readonly FrameBudget budget = new FrameBudget(50, 3);
         private readonly OncePerRun safeAngelPress = new OncePerRun();
+        private readonly OncePerRun smartAngelSpend = new OncePerRun();
+        private string? safeDecidedRun;
+        private string? smartDoneRun;
+        private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
         private string? safeAngelRun;
 
@@ -95,6 +99,7 @@ namespace AC.Auto
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
             Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
+            Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
         }
 
@@ -254,6 +259,7 @@ namespace AC.Auto
             if (count == 0)
             {
                 Next[category] = "nothing within 1% of angels";
+                safeDecidedRun = runKey;
                 return false;
             }
             Next[category] = plan + " (once per run)";
@@ -264,6 +270,7 @@ namespace AC.Auto
             }
             if (!safeAngelPress.Take(runKey))
                 return false;
+            safeDecidedRun = runKey;
             if (service.QuickBuyUnlocked.Value)
             {
                 int before = service.OwnedUpgrades.Count;
@@ -276,6 +283,101 @@ namespace AC.Auto
             Record(category, $"safe angel buy: {plan}, one at a time");
             return BuyNextSafeAngel(category, service, unowned, angels);
         }
+
+        /// <summary>
+        /// Spec 005 phase 4b: once per run, buy the angel upgrades (output for all businesses, angel effectiveness)
+        /// that end the run with more angels on hand (AngelSpend.Plan), within MaxAngelSpendPercent of the angels.
+        /// </summary>
+        private bool SpendAngels(Category category)
+        {
+            var service = GameHooks.Upgrades;
+            var prestige = GameServices.Prestige;
+            if (service == null || prestige == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
+            if (smartDoneRun == runKey)
+            {
+                Next[category] = smartDoneStatus;
+                return false;
+            }
+            // After the safe buy has decided for this run, and while none of its purchases is queued or in flight
+            // (PR 16 review: a skipped frame could let this one go first).
+            if (pending.ContainsKey(Category.AngelUpgrades) || safeAngelQueue.Count > 0
+                || (AutoPlugin.BuySafeAngelUpgrades.Value && safeDecidedRun != runKey))
+            {
+                Next[category] = "waiting for the safe angel buy";
+                return false;
+            }
+            string angelId = prestige.GetPrestigeCurrencyString();
+            double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
+            double lifetimeBefore = (prestige.GetCashSoFar() - prestige.GetTotalPrimaryCurrencyEarnedThisPrestige()).ToDouble();
+            double bonus = prestige.CurrentPerPrestigePointBonus.ToDouble();
+            double rate = GameHooks.AngelRate(prestige);
+            if (!AngelInputsUsable(angels, lifetimeBefore, bonus, rate))
+            {
+                Next[category] = "skipped: numbers out of double range";
+                return false;
+            }
+            var models = service.AllPrestigeCurrencyUpgrades
+                .Where(u => !service.OwnedUpgrades.Contains(u.ID) && u.UpgradeCost.ID == angelId
+                    && u.Definition.RewardData == null && u.Definition.ModifierTarget == "generators")
+                .ToList();
+            var candidates = models
+                .Select(u => u.Definition.ModifierEffect == "output"
+                    ? new AngelSpend.Candidate(u.ID, u.UpgradeCost.Amount.ToDouble(), u.Definition.ModifierIntensity, 0)
+                    : u.Definition.ModifierEffect == "baseAngelEffectiveness"
+                        ? new AngelSpend.Candidate(u.ID, u.UpgradeCost.Amount.ToDouble(), 1, u.Definition.ModifierIntensity)
+                        : null)
+                .Where(c => c != null && !double.IsInfinity(c.Cost))
+                .Select(c => c!)
+                .ToList();
+            double expected = AutoPlugin.ExpectedRunGain.Value * angels;
+            if (!AngelSpend.EarlyEnough(GameHooks.PendingAngels(prestige).ToDouble(), expected))
+            {
+                Next[category] = "run too far along to decide (next run)";
+                return false;
+            }
+            double maxFraction = Math.Max(0, Math.Min(AutoPlugin.MaxAngelSpendPercent.Value, 100)) / 100;
+            var run = new AngelSpend.Run(angels, lifetimeBefore, AutoPlugin.ExpectedRunGain.Value, bonus, rate, maxFraction);
+            var plan = AngelSpend.Plan(candidates, run);
+            if (plan.Count == 0)
+            {
+                Next[category] = "nothing pays this run";
+                return false;
+            }
+            double cost = plan.Sum(s => s.Cost);
+            double gain = plan.Sum(s => s.Gain);
+            string summary = $"{plan.Count} for {NumberFormat.Convert(cost)} angels, +{NumberFormat.Convert(gain)} at run end";
+            Next[category] = summary + " (once per run)";
+            if (AutoPlugin.DryRun.Value)
+            {
+                Record(category, "spend angels: " + summary + ": " + string.Join(", ", plan.Select(s => Name(s.Id))));
+                return false;
+            }
+            if (!smartAngelSpend.Take(runKey))
+                return false;
+            smartDoneRun = runKey;
+            int bought = 0;
+            foreach (var step in plan)
+            {
+                var model = models.First(u => u.ID == step.Id);
+                if (!GameHooks.BuyWithAngels(service, model))
+                    break;
+                bought++;
+                Record(category, $"buy {Name(step.Id)} for {NumberFormat.Convert(step.Cost)} angels (+{NumberFormat.Convert(step.Gain)} at run end)");
+            }
+            smartDoneStatus = $"done for this run: bought {bought} of {plan.Count}";
+            Next[category] = smartDoneStatus;
+            return false;
+        }
+
+        private static bool AngelInputsUsable(double angels, double lifetimeBefore, double bonus, double rate)
+            => !double.IsInfinity(angels) && !double.IsNaN(angels) && angels > 0
+               && !double.IsInfinity(lifetimeBefore) && !double.IsNaN(lifetimeBefore)
+               && !double.IsInfinity(bonus) && !double.IsNaN(bonus) && rate > 0 && !double.IsInfinity(rate);
 
         private bool BuyNextSafeAngel(Category category, UpgradeService service, List<UpgradeModel> unowned, double angels)
         {

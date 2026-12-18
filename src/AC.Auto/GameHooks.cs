@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using HyperDrive.BigMath;
+using IdleEngine.Upgrades;
 using Scaffold;
 using Scaffold.Generators;
 using Scaffold.Inventory;
@@ -33,6 +34,37 @@ namespace AC.Auto
         private static T Field<T>(string name) => Traverse.Create(Activity).Field<T>(name).Value;
 
         internal static bool Ready => Activity != null;
+
+        private static readonly AccessTools.FieldRef<BasePrestigeService, double> AccumulationRateField =
+            AccessTools.FieldRefAccess<BasePrestigeService, double>("accumulationRate");
+
+        private static readonly AccessTools.FieldRef<UpgradeService, InventoryItemModel> AngelInventoryField =
+            AccessTools.FieldRefAccess<UpgradeService, InventoryItemModel>("prestigeCurrencyModel");
+
+        private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<BigDouble>> PendingField =
+            AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<BigDouble>>("pendingPrestigeCurrency");
+
+        /// <summary>Angels a reset would pay now.</summary>
+        internal static BigDouble PendingAngels(BasePrestigeService prestige) => PendingField(prestige).Value;
+
+        /// <summary>The planet's angel rate (the multiplier in the lifetime angel formula).</summary>
+        internal static double AngelRate(BasePrestigeService prestige) => AccumulationRateField(prestige);
+
+        /// <summary>
+        /// Buys an angel upgrade the way the game's own quick buy does (QuickBuyUpgradeService
+        /// .PurchaseAllAvailableUpgradesOfCurrency): take the angels, then OnPurchaseSuccess. This skips the
+        /// "spend angels?" popup that AttemptUpgradePurchase shows above 1%.
+        /// </summary>
+        internal static bool BuyWithAngels(UpgradeService service, UpgradeModel model)
+        {
+            var angels = AngelInventoryField(service);
+            if (service.OwnedUpgrades.Contains(model.ID) || angels.Current.Value < model.UpgradeCost.Amount)
+                return false;
+            // The game's order: grant first, then take the angels, so a throw in the grant costs nothing (PR 16 review).
+            service.OnPurchaseSuccess(model, playSound: false, sendAnalyticEvent: false);
+            angels.Remove(model.UpgradeCost.Amount);
+            return true;
+        }
 
         private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<int>> TimesPrestigedField =
             AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<int>>("timesPrestiged");
