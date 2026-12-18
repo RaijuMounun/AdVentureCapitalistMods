@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
@@ -28,6 +28,13 @@ namespace AC.Auto
         internal static ConfigEntry<bool> SpendAngelsSmart = null!;
         internal static ConfigEntry<float> ExpectedRunGain = null!;
         internal static ConfigEntry<float> MaxAngelSpendPercent = null!;
+        internal static ConfigEntry<bool> AutoReset = null!;
+        internal static ConfigEntry<bool> AutoResetOnEvents = null!;
+        internal static ConfigEntry<bool> ResetDryRun = null!;
+        internal static ConfigEntry<float> ResetMinRunSeconds = null!;
+        internal static ConfigEntry<float> ResetMinPendingRatio = null!;
+        internal static ConfigEntry<float> ResetDropPercent = null!;
+        internal static ConfigEntry<float> ResetWindowSeconds = null!;
         internal static ConfigEntry<float> SpendPercent = null!;
         internal static ConfigEntry<bool> RunOnEvents = null!;
         internal static ConfigEntry<bool> ProbeEnabled = null!;
@@ -49,6 +56,13 @@ namespace AC.Auto
             SpendAngelsSmart = Config.Bind("Angels", "SpendAngelsSmart", false, "Once per run, buy the angel upgrades that end the run with more angels (spec 005 phase 4b).");
             ExpectedRunGain = Config.Bind("Angels", "ExpectedRunGain", 1f, "Expected angels from a reset, as a multiple of the angels on hand (1 = the run doubles them).");
             MaxAngelSpendPercent = Config.Bind("Angels", "MaxAngelSpendPercent", 50f, "At most this % of the angels on hand is spent in one run (1-100).");
+            AutoReset = Config.Bind("Reset", "AutoReset", false, "Reset for angels when the growth rate R(t) has passed its peak (spec 005 phase 5). Plain claim only, no ads or boosts.");
+            ResetDryRun = Config.Bind("Reset", "ResetDryRun", true, "Only log \"would reset now\"; purchases stay live. Turn off to let AC.Auto reset.");
+            AutoResetOnEvents = Config.Bind("Reset", "AutoResetOnEvents", false, "Also auto reset on event planets.");
+            ResetMinRunSeconds = Config.Bind("Reset", "MinRunSeconds", 10f, "Never reset a run younger than this (real seconds).");
+            ResetMinPendingRatio = Config.Bind("Reset", "MinPendingRatio", 0.5f, "Never reset with fewer pending angels than this multiple of the angels on hand.");
+            ResetDropPercent = Config.Bind("Reset", "DropPercent", 2f, "R(t) must be this % under its peak ...");
+            ResetWindowSeconds = Config.Bind("Reset", "WindowSeconds", 5f, "... and the peak this many real seconds ago.");
             SpendPercent = Config.Bind("Auto", "SpendPercent", 100f, "A purchase may cost at most this % of cash (1-100).");
             RunOnEvents = Config.Bind("Auto", "RunOnEvents", false, "Also play event planets. Off: AC.Auto pauses while an event is open.");
             ProbeEnabled = Config.Bind("Probe", "Enabled", true, "Spec 005 measurement: CSV row a second and upgrade tables in BepInEx/AC.Auto. Read-only.");

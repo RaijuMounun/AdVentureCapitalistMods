@@ -26,9 +26,10 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
+        private readonly RefreshGate decisionGate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
         private readonly FailureCooldown failures = new FailureCooldown(10);
@@ -39,6 +40,13 @@ namespace AC.Auto
         private readonly OncePerRun safeAngelPress = new OncePerRun();
         private readonly OncePerRun smartAngelSpend = new OncePerRun();
         private string? safeDecidedRun;
+        private ResetTimer? resetTimer;
+        private string? resetLoggedFor;
+        private string resetTimerSettings = "";
+        private string? lastRunKey;
+        private bool startKnown;
+        private double segmentStart;
+        private double lastSeen = double.NegativeInfinity;
         private string? smartDoneRun;
         private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
@@ -95,21 +103,115 @@ namespace AC.Auto
 
             var frame = budget.StartFrame();
             var clock = Stopwatch.StartNew();
+            // Once-per-run decisions: 4 times a second, called once each, outside the purchase budget. Every frame
+            // inside it, their scans used up the 3 ms and starved the categories after them (in-game check of 0.7.0).
+            if (dryRun || decisionGate.ShouldRun(Time.realtimeSinceStartup))
+            {
+                Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, once: true);
+                Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, once: true);
+                Step(Category.Reset, AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value),
+                    ResetAtPeak, frame, clock, once: true);
+            }
+            clock.Restart();
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
-            Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
-            Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
+        }
+
+        /// <summary>
+        /// Spec 005 phase 5: reset when R(t), the growth rate of ln(multiplier), has passed its peak (ResetTimer). The
+        /// run start is known only when AC.Auto saw the reset itself (this planet's count went up by one while it
+        /// was the active run). After a launch or a planet switch it is not, and the doubling rule decides (PR 17
+        /// review). The reset is the prestige service's own PrestigeAndReset(pending, adBoosted: false), the call
+        /// the game's "Sıfırla ve Al" button makes.
+        /// </summary>
+        private bool ResetAtPeak(Category category)
+        {
+            var prestige = GameServices.Prestige;
+            if (prestige == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            string planet = GameServices.Balance?.ActivePlanetName ?? "?";
+            int resets = GameHooks.TimesPrestiged(prestige);
+            string runKey = planet + ":" + resets;
+            // A gap (the row was off, or the planet was an event) means AC.Auto did not watch the run throughout.
+            if (now - lastSeen > 2)
+                lastRunKey = null;
+            lastSeen = now;
+            if (runKey != lastRunKey)
+            {
+                startKnown = lastRunKey == planet + ":" + (resets - 1);
+                segmentStart = now;
+                lastRunKey = runKey;
+            }
+            double runSeconds = now - segmentStart;
+            double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
+            BigDouble pendingBig = GameHooks.PendingAngels(prestige);
+            double pending = pendingBig.ToDouble();
+            double rate = AngelMath.ResetGrowthRate(angels, pending, prestige.CurrentPerPrestigePointBonus.ToDouble(), runSeconds);
+
+            string settings = $"{AutoPlugin.ResetMinRunSeconds.Value}|{AutoPlugin.ResetMinPendingRatio.Value}|{AutoPlugin.ResetDropPercent.Value}|{AutoPlugin.ResetWindowSeconds.Value}";
+            if (resetTimer == null || settings != resetTimerSettings)
+            {
+                resetTimer = new ResetTimer(AutoPlugin.ResetMinRunSeconds.Value, AutoPlugin.ResetMinPendingRatio.Value,
+                    AutoPlugin.ResetDropPercent.Value / 100, AutoPlugin.ResetWindowSeconds.Value);
+                resetTimerSettings = settings;
+            }
+            bool due = resetTimer.Observe(runKey, runSeconds, rate, pending, angels, startKnown);
+            string state = !startKnown
+                ? $"run start unknown (launch or planet switch): reset when pending >= angels ({NumberFormat.Convert(pendingBig)} now)"
+                : double.IsNaN(resetTimer.PeakRate)
+                    ? $"run {runSeconds:0}s, no R yet"
+                    : $"run {runSeconds:0}s, R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
+            Next[category] = state;
+            if (!due)
+                return false;
+            string what = startKnown
+                ? $"reset now: +{NumberFormat.Convert(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago"
+                : $"reset now: +{NumberFormat.Convert(pendingBig)} angels, pending >= angels (run start unknown)";
+            if (AutoPlugin.DryRun.Value || AutoPlugin.ResetDryRun.Value)
+            {
+                // Once per run: the condition stays true and the text changes every second (PR 17 review).
+                if (resetLoggedFor != runKey)
+                    Record(category, (AutoPlugin.DryRun.Value ? "" : "would ") + what);
+                resetLoggedFor = runKey;
+                return false;
+            }
+            if (prestige.PrestigeInProgress)
+                return false;
+            Record(category, what);
+            AutoPlugin.Log.LogInfo($"AC.Auto {what} (run {runSeconds:0}s on {runKey})");
+            prestige.PrestigeInProgress = true;
+            try
+            {
+                prestige.PrestigeAndReset(pendingBig, adBoosted: false);
+            }
+            catch (Exception e)
+            {
+                // A throw may leave a half reset: never retry it (PR 17 review).
+                broken.Add(category);
+                Next[category] = "error, off until restart: " + e.Message;
+                AutoPlugin.Log.LogError("AC.Auto reset failed, auto reset off until restart: " + e);
+            }
+            finally
+            {
+                prestige.PrestigeInProgress = false;
+            }
+            return false;
         }
 
         internal bool IsBroken(Category c) => broken.Contains(c);
 
         /// <summary>
         /// Runs one category. <paramref name="action"/> returns true when it bought something and may buy again in
-        /// this frame; live, it is repeated within the frame budget, in dry run it runs once.
+        /// this frame; it is repeated within the frame budget, or called once when <paramref name="once"/> (dry run,
+        /// and the once-per-run decisions).
         /// </summary>
-        private void Step(Category category, bool enabled, Func<Category, bool> action, FrameBudget.Frame frame, Stopwatch clock, bool dryRun)
+        private void Step(Category category, bool enabled, Func<Category, bool> action, FrameBudget.Frame frame, Stopwatch clock, bool once)
         {
             if (!enabled || broken.Contains(category))
             {
@@ -123,7 +225,7 @@ namespace AC.Auto
                 streaks[category] = streak = new ErrorStreak(20);
             try
             {
-                if (dryRun)
+                if (once)
                     action(category);
                 else
                     // At most 20 per category, so the later categories always get part of the frame (PR 14 review).

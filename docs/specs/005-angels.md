@@ -291,6 +291,46 @@ Checked in game (2026-12-18, Earth reset from 2.135M to 399.08M angels, b = 0.04
 - Known limit: in dry run with the safe buy on, this row waits for the safe buy, which only decides live. Turn
   the safe buy off to preview this plan.
 
+## Phase 5: auto reset at the R(t) peak (AC.Auto 0.7.0)
+
+Eren (2026-12-18): it may reset unattended once its dry run looks right.
+
+- `ResetTimer` (AC.Logic, tested): tracks the highest R(t) of the run. A reset is due when R has stayed at
+  least `DropPercent` (2%) under that peak, the peak was at least `WindowSeconds` (5 s) ago, the run is at
+  least `MinRunSeconds` (10 s) old, and the pending angels are at least `MinPendingRatio` (0.5) × the angels on
+  hand (and more than 0). The window and run time are real seconds, so AC.Speed changes nothing.
+- The run start is known only when AC.Auto watched the reset itself: the planet's count went up by one while
+  that run was active and the row ran without a gap of more than 2 s. After a launch, a planet switch, or a gap,
+  the start is unknown and R(t) means nothing, so the doubling rule decides: reset once pending ≥ angels on
+  hand, after the minimum time (PR 17 review: a launch mid-run used to read a falling R and reset blindly).
+- The reset is the prestige service's own `PrestigeAndReset(pending, adBoosted: false)`, the call behind
+  "Sıfırla ve Al", guarded and wrapped by `PrestigeInProgress` like the game's UI. No rewarded ads, no boost
+  tokens, no gold, and none of the reset popups open. The service also asks for an interstitial ad
+  (`adplacement.interstitial.angelclaim`), exactly as it does when you press the button yourself.
+- If the reset throws, auto reset turns off until restart and is never retried (PR 17 review).
+- The three once-per-run decisions (safe angel buy, smart angel spend, auto reset) run four times a second,
+  each called once, outside the 3 ms purchase budget. Found in game with 0.7.0: run every frame inside the
+  budget, their scans used up the 3 ms, and the categories after them (smart spend, businesses, reset) never
+  ran.
+- Toggles: `AutoReset` (off), `ResetDryRun` (on: purchases stay live, the row logs "would reset now: +P
+  angels, R peaked X s ago" once per run), `AutoResetOnEvents` (off: events stay manual, as this section
+  originally said).
+- The row shows the run time, R now, and the peak with its second.
+- Done when: in reset dry run, "would reset" appears near the R peak on Earth; live, AC.Auto resets there, the
+  angels rise by the pending amount, and the next run starts on its own (safe buy, smart spend, ramp).
+
+Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
+
+- After a launch, the run start was unknown: `would reset now: +45,058 billion angels, pending >= angels (run
+  start unknown)` 10 s in. Live, it reset; the next run's start was known.
+- Peak rule in reset dry run: R rose to a peak of 123.9 ln/h at run second 36, the row logged `would reset now:
+  +212,755 billion angels, R peaked 6s ago` at second 42, and R fell to 89.6 by second 77.
+- Live, unattended: 10 resets in about 2 minutes, runs of 10-17 s (the 10 s minimum often binds), each
+  followed on its own by the safe buy, the smart spend and the ramp. Angels on hand went from 3.99e8 to
+  2.05e16; the bonus per angel reached 0.125 as smart spend bought the effectiveness upgrades.
+- The minimum run time now decides many resets. Whether a lower minimum pays is a later tuning question
+  (phase 6 or a config change), not a bug.
+
 ## Risks
 
 | Risk | Handling |

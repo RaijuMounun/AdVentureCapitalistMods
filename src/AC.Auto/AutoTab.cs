@@ -27,6 +27,8 @@ namespace AC.Auto
             Row(AutoPlayer.Category.Upgrades, AutoPlugin.BuyUpgrades, "Buy cash upgrades");
             Row(AutoPlayer.Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades, "Buy safe angel upgrades once per run (game's button)");
             Row(AutoPlayer.Category.AngelSpend, AutoPlugin.SpendAngelsSmart, "Spend angels when the run ends with more (once per run)");
+            Row(AutoPlayer.Category.Reset, AutoPlugin.AutoReset, "Auto reset at the R(t) peak (plain claim)");
+            AutoPlugin.ResetDryRun.Value = GUILayout.Toggle(AutoPlugin.ResetDryRun.Value, "    Reset dry run (log \"would reset\" only)");
             Row(AutoPlayer.Category.Businesses, AutoPlugin.BuyBusinesses, "Buy businesses (cheapest next milestone)");
 
             GUILayout.BeginHorizontal();
