@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;

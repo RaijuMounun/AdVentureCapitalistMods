@@ -158,12 +158,39 @@ Flex Credit offer. The other option, "keep progress" for 20 gold, was not taken.
 **What this means:**
 - The ramp is short, but in a run that should last about 35 s, 12-25 s of ramp is a large share. Phase 3
   (fast ramp) pays off.
-- The best reset point comes very early, near "pending ≈ angels on hand". It agrees with the community's
+- The best reset point comes very early, near "pending ≈ angels on hand". The "33 s" belongs to this run
+  only: every run grows faster than the last, so the rule never uses a fixed time. It computes R(t) live and
+  resets at its peak, wherever that falls. It agrees with the community's
   doubling rule at this stage, but the R(t) rule finds it without a fixed ratio.
 - Waiting 5 minutes instead of 33 s gave 10× the angels in one reset. Resetting at every peak compounds much
   faster: ln-growth of 94/h versus 29/h. Auto reset (phase 5) is the biggest lever.
 - Popups after a reset: the Flex Credit offer, then a store offer ("Bizden Birisin Teklifi"). AC.Auto kept
   buying behind both.
+
+## Phase 3: fast ramp (AC.Auto 0.4.0)
+
+Eren (2026-12-18): the baseline's 12 s is itself slowed down by the 0.25 s tick, and buying by hand is faster.
+
+- **Live, every frame:** each category calls its buy step again and again until nothing is affordable, through
+  `FrameBudget` in AC.Logic. The budget is at most 50 purchases or 3 ms per frame, shared by all categories.
+  Order: Run, Managers, Upgrades, Businesses; at most 20 per category per frame, so the later ones always get a
+  share. Live, business starts are not logged (they repeat every cycle).
+- Known limit: the game's "buy all" also buys upgrades that are on the 10 s failure cooldown.
+- **Dry run** keeps one decision per category every 0.25 s.
+- **Separate pending slots:** each async category (managers, upgrades) waits only for its own last purchase.
+  A purchase whose task is already done (the usual case for cash) lets the frame go on.
+- **Cash upgrades:** when the game's "buy all" is unlocked and SpendPercent is 100, AC.Auto calls
+  `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency` once. Otherwise it buys them one at a time.
+- **Errors:** a category that throws is held for 0.25 s. 20 errors in a row (about 5 s) turn it off until
+  restart, as before.
+- **Done when:** a reset measured with the probe gets back to pre-reset income clearly faster than the 12 s
+  baseline, and the frame rate stays smooth.
+- **Checked 2026-12-18:** Eren reset the event (`ftue`) by hand 5 times with 0.4.0, in `probe-20261218-222705.csv`.
+  - In the first second after each reset, AC.Auto made about 95 purchases (the action count jumps by about 95).
+    With 0.3.0 that took about 15 s.
+  - Eren reports it plays smoothly ("çok iyi oldu").
+  - The R(t) peak in those runs fell around run second 24-28. Each reset multiplied the angels 5-21×.
+  - An Earth reset to compare with the 12 s baseline is still to do. It comes with phase 4a.
 
 ## Risks
 

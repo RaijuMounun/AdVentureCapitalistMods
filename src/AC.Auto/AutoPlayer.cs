@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using AC.Core;
@@ -16,10 +17,11 @@ using UnityEngine;
 namespace AC.Auto
 {
     /// <summary>
-    /// Runs the spec 003 rules every 0.25 s of real time: at most one purchase per category per tick (Run starts
-    /// every idle business). A category that throws on 20 ticks in a row (5 s) is turned off until restart, so a
-    /// broken hook after a game update cannot loop, while a one-tick glitch during a planet switch is ignored. A
-    /// purchase that fails is skipped for 10 s so it cannot block the rest.
+    /// Runs the spec 003 rules. Live, every frame: each category keeps buying until nothing is affordable, within a
+    /// shared frame budget (spec 005 phase 3). Dry run: one decision per category every 0.25 s. A category that
+    /// throws is held for 0.25 s; 20 errors in a row (about 5 s) turn it off until restart, so a broken hook after a
+    /// game update cannot loop, while a short glitch during a planet switch is ignored. A purchase that fails is
+    /// skipped for 10 s so it cannot block the rest.
     /// </summary>
     internal sealed class AutoPlayer
     {
@@ -29,10 +31,25 @@ namespace AC.Auto
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
         private readonly FailureCooldown failures = new FailureCooldown(10);
-        private string? pendingId;
-        private Func<bool>? pendingSucceeded;
         private readonly Dictionary<Category, string> lastLogged = new Dictionary<Category, string>();
-        private Task? pendingPurchase;
+        private readonly Dictionary<Category, Pending> pending = new Dictionary<Category, Pending>();
+        private readonly Dictionary<Category, float> heldUntil = new Dictionary<Category, float>();
+        private readonly FrameBudget budget = new FrameBudget(50, 3);
+
+        /// <summary>An async manager or upgrade purchase; each category has its own, so they never block each other.</summary>
+        private sealed class Pending
+        {
+            internal readonly string Id;
+            internal readonly Task Task;
+            internal readonly Func<bool> Succeeded;
+
+            internal Pending(string id, Task task, Func<bool> succeeded)
+            {
+                Id = id;
+                Task = task;
+                Succeeded = succeeded;
+            }
+        }
 
         internal readonly ActionLog Log = new ActionLog(20);
         internal readonly Probe Probe;
@@ -46,7 +63,8 @@ namespace AC.Auto
 
         public void Tick()
         {
-            if (!gate.ShouldRun(Time.realtimeSinceStartup))
+            bool dryRun = AutoPlugin.DryRun.Value;
+            if (dryRun && !gate.ShouldRun(Time.realtimeSinceStartup))
                 return;
             if (!AutoPlugin.Enabled.Value)
             {
@@ -65,32 +83,46 @@ namespace AC.Auto
                 Next.Clear();
                 return;
             }
-            Status = AutoPlugin.DryRun.Value ? "dry run: buys nothing" : "on";
+            Status = dryRun ? "dry run: buys nothing" : "on";
 
-            Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses);
-            Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager);
-            Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade);
-            Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness);
+            var frame = budget.StartFrame();
+            var clock = Stopwatch.StartNew();
+            Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
+            Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
+            Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
+            Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
         }
 
         internal bool IsBroken(Category c) => broken.Contains(c);
 
-        private void Step(Category category, bool enabled, Action<Category> action)
+        /// <summary>
+        /// Runs one category. <paramref name="action"/> returns true when it bought something and may buy again in
+        /// this frame; live, it is repeated within the frame budget, in dry run it runs once.
+        /// </summary>
+        private void Step(Category category, bool enabled, Func<Category, bool> action, FrameBudget.Frame frame, Stopwatch clock, bool dryRun)
         {
             if (!enabled || broken.Contains(category))
             {
                 Next.Remove(category);
                 return;
             }
+            float now = Time.realtimeSinceStartup;
+            if (heldUntil.TryGetValue(category, out float until) && now < until)
+                return;
             if (!streaks.TryGetValue(category, out var streak))
                 streaks[category] = streak = new ErrorStreak(20);
             try
             {
-                action(category);
+                if (dryRun)
+                    action(category);
+                else
+                    // At most 20 per category, so the later categories always get part of the frame (PR 14 review).
+                    frame.Drain(() => action(category), () => clock.Elapsed.TotalMilliseconds, maxThisCall: 20);
                 streak.Record(true);
             }
             catch (Exception e)
             {
+                heldUntil[category] = now + 0.25f;
                 if (!streak.Record(false))
                     return;
                 broken.Add(category);
@@ -120,51 +152,71 @@ namespace AC.Auto
             Log.Add($"{DateTime.Now:HH:mm:ss} {line}");
         }
 
-        private void RunBusinesses(Category category)
+        private bool RunBusinesses(Category category)
         {
             var idle = Businesses().Where(m => m.IsOwned && !m.IsAutomated() && !m.IsRunning).ToList();
             Next[category] = idle.Count > 0 ? "start " + string.Join(", ", idle.Select(m => Name(m.Definition.ID))) : "nothing idle";
             foreach (GeneratorModel m in idle)
             {
-                Record(category, "start " + Name(m.Definition.ID));
-                if (!AutoPlugin.DryRun.Value)
+                // Live, starts repeat every cycle (every frame for fast businesses): they would push the real
+                // purchases out of the log and the probe's action count, so only dry run logs them (PR 14 review).
+                if (AutoPlugin.DryRun.Value)
+                    Record(category, "start " + Name(m.Definition.ID));
+                else
                     GameHooks.Run(m);
             }
+            return false; // every idle business is started at once
         }
 
-        private void BuyManager(Category category)
+        private bool BuyManager(Category category)
         {
             var managers = GameHooks.Managers.AvailableExchangeModels.ToList();
             var candidates = managers.Select(m => new Candidate(m.ID, m.Cost.Amount.ToDouble(), m.Cost.ID, 1)).ToList();
-            Buy(category, candidates, id =>
+            return Buy(category, candidates, id =>
             {
                 ManagerExchangeModel model = managers.First(m => m.ID == id);
                 var task = GameHooks.Managers.AttemptManagerPurchase(model, new List<IPurchaseContext>());
-                Track(id, task, () => task.Result.Status == TaskResultStatus.Success);
+                return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
         }
 
-        private void BuyUpgrade(Category category)
+        private bool BuyUpgrade(Category category)
         {
             var service = GameHooks.Upgrades;
             if (service == null)
             {
                 Next[category] = "waiting for the upgrade service";
-                return;
+                return false;
             }
             var upgrades = service.AllPrimaryCurrencyUpgrades.Where(u => !service.OwnedUpgrades.Contains(u.ID)).ToList();
             // Filtered by currency in AutoRules: after a planet switch this service and Cash may belong to
             // different planets, and an event planet's upgrades must never be paid from here.
             var candidates = upgrades.Select(u => new Candidate(u.ID, u.UpgradeCost.Amount.ToDouble(), u.UpgradeCost.ID, 1)).ToList();
-            Buy(category, candidates, id =>
+            string cashId = GameHooks.Cash.Definition.ID;
+            // The game's own "buy all" (when unlocked) buys every affordable cash upgrade in one synchronous call.
+            // Only at 100%: it ignores the spend limit. Only when an affordable upgrade is in this planet's cash, so
+            // the service and Cash are known to belong to the same planet.
+            if (!AutoPlugin.DryRun.Value && service.QuickBuyUnlocked.Value && AutoPlugin.SpendPercent.Value >= 100
+                && AutoRules.PickCheapest(cashId, failures.Blocked(Time.realtimeSinceStartup), candidates, Cash, 100) != null)
+            {
+                int before = service.OwnedUpgrades.Count;
+                service.QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(cashId);
+                int bought = service.OwnedUpgrades.Count - before;
+                if (bought > 0)
+                {
+                    Record(category, $"buy {bought} upgrades (game's buy all)");
+                    return true;
+                }
+            }
+            return Buy(category, candidates, id =>
             {
                 UpgradeModel model = upgrades.First(u => u.ID == id);
                 var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
-                Track(id, task, () => task.Result.Status == TaskResultStatus.Success);
+                return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
         }
 
-        private void BuyBusiness(Category category)
+        private bool BuyBusiness(Category category)
         {
             var plans = new Dictionary<string, (GeneratorModel model, BigDouble cost, BigDouble amount)>();
             foreach (GeneratorModel m in Businesses())
@@ -175,21 +227,26 @@ namespace AC.Auto
             }
             string cashId = GameHooks.Cash.Definition.ID;
             var candidates = plans.Select(p => new Candidate(p.Key, p.Value.cost.ToDouble(), cashId, p.Value.amount.ToDouble())).ToList();
-            Buy(category, candidates, id =>
+            return Buy(category, candidates, id =>
             {
                 var (model, cost, amount) = plans[id];
                 BigDouble before = model.InventoryItemModel.Current.Value;
                 GameHooks.Buy(model, amount, cost);
-                if (!(model.InventoryItemModel.Current.Value > before))
-                    failures.Fail(id, Time.realtimeSinceStartup);
+                if (model.InventoryItemModel.Current.Value > before)
+                    return true;
+                failures.Fail(id, Time.realtimeSinceStartup);
+                return false;
             }, id => $"{Name(id)} x{plans[id].amount}");
         }
 
-        /// <summary>Shared spend-guard rule for managers, upgrades and businesses.</summary>
-        private void Buy(Category category, List<Candidate> candidates, Action<string> purchase, Func<string, string>? label = null)
+        /// <summary>
+        /// Shared spend-guard rule for managers, upgrades and businesses. True when a purchase went through now, so
+        /// the caller may try the next one in this frame.
+        /// </summary>
+        private bool Buy(Category category, List<Candidate> candidates, Func<string, bool> purchase, Func<string, string>? label = null)
         {
             label ??= Name;
-            CheckPending();
+            CheckPending(category);
             string cashId = GameHooks.Cash.Definition.ID;
             var skip = failures.Blocked(Time.realtimeSinceStartup);
             Candidate? cheapest = AutoRules.Cheapest(cashId, skip, candidates);
@@ -198,35 +255,40 @@ namespace AC.Auto
                 : $"{label(cheapest.Value.Id)} for {Money(cheapest.Value.Cost)}";
             Candidate? pick = AutoRules.PickCheapest(cashId, skip, candidates, Cash, AutoPlugin.SpendPercent.Value);
             if (pick == null)
-                return;
-            // Manager and upgrade purchases are async; wait for the last one before the next.
-            if (pendingPurchase != null && !pendingPurchase.IsCompleted)
-                return;
+                return false;
+            // Manager and upgrade purchases are async; wait for this category's last one before the next.
+            if (pending.ContainsKey(category))
+                return false;
             Record(category, $"buy {label(pick.Value.Id)} for {Money(pick.Value.Cost)}");
-            if (!AutoPlugin.DryRun.Value)
-                purchase(pick.Value.Id);
-        }
-    
-        private void Track(string id, Task task, Func<bool> succeeded)
-        {
-            pendingPurchase = task;
-            pendingId = id;
-            pendingSucceeded = succeeded;
+            return !AutoPlugin.DryRun.Value && purchase(pick.Value.Id);
         }
 
-        /// <summary>A finished manager or upgrade purchase that did not succeed puts its id on cooldown.</summary>
-        private void CheckPending()
+        /// <summary>
+        /// Starts tracking an async purchase. True when it already finished successfully (the usual case for a cash
+        /// cost), so the frame can go on buying; false when it is still running or failed.
+        /// </summary>
+        private bool Track(Category category, string id, Task task, Func<bool> succeeded)
         {
-            if (pendingPurchase == null || !pendingPurchase.IsCompleted || pendingId == null)
-                return;
-            bool ok = !pendingPurchase.IsFaulted && !pendingPurchase.IsCanceled && pendingSucceeded!();
+            pending[category] = new Pending(id, task, succeeded);
+            return CheckPending(category) == true;
+        }
+
+        /// <summary>
+        /// Settles a finished manager or upgrade purchase: a failure puts its id on cooldown. null while none is
+        /// pending or it is still running.
+        /// </summary>
+        private bool? CheckPending(Category category)
+        {
+            if (!pending.TryGetValue(category, out var p) || !p.Task.IsCompleted)
+                return null;
+            pending.Remove(category);
+            bool ok = !p.Task.IsFaulted && !p.Task.IsCanceled && p.Succeeded();
             if (!ok)
             {
-                failures.Fail(pendingId, Time.realtimeSinceStartup);
-                AutoPlugin.Log.LogWarning($"Purchase of {pendingId} failed; skipped for 10 s");
+                failures.Fail(p.Id, Time.realtimeSinceStartup);
+                AutoPlugin.Log.LogWarning($"Purchase of {p.Id} failed; skipped for 10 s");
             }
-            pendingPurchase = null;
-            pendingId = null;
+            return ok;
         }
     }
 }
