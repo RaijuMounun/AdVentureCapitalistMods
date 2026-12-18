@@ -39,12 +39,17 @@ namespace AC.Logic
 
             /// <summary>
             /// Calls <paramref name="tryBuyOne"/> until it returns false (nothing more to buy) or the frame's budget
-            /// or <paramref name="maxThisCall"/> runs out. Returns how many purchases it made.
+            /// or <paramref name="maxThisCall"/> runs out; the first call ignores the time cap. Returns how many
+            /// purchases it made.
             /// </summary>
             public int Drain(Func<bool> tryBuyOne, Func<double> elapsedMilliseconds, int maxThisCall = int.MaxValue)
             {
                 int bought = 0;
-                while (bought < maxThisCall && budget.Allows(purchases, elapsedMilliseconds()) && tryBuyOne())
+                // The first call ignores the time cap, so a category late in the frame is never starved by the scans
+                // before it; the purchase cap still holds.
+                while (bought < maxThisCall
+                       && (bought == 0 ? budget.Allows(purchases, 0) : budget.Allows(purchases, elapsedMilliseconds()))
+                       && tryBuyOne())
                 {
                     bought++;
                     purchases++;

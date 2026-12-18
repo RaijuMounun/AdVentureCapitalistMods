@@ -45,4 +45,32 @@ public class FrameBudgetTests
 
     [Fact]
     public void Drain_NothingAffordable_Zero() => Assert.Equal(0, new FrameBudget(50, 3).Drain(() => false, () => 0));
+
+    // Late in a run the earlier categories' scans used up the 3 ms, and the last category (businesses) never ran
+    // (Eren, 2026-12-19). Every category now gets one call per frame whatever the time; the time cap limits repeats.
+    [Fact]
+    public void Drain_TimeUsedUp_StillCallsOnce()
+    {
+        var frame = new FrameBudget(50, 3).StartFrame();
+        int calls = 0;
+        Assert.Equal(1, frame.Drain(() => { calls++; return true; }, () => 10));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void Drain_TimeUsedUp_NothingToBuy_Zero()
+    {
+        var frame = new FrameBudget(50, 3).StartFrame();
+        Assert.Equal(0, frame.Drain(() => false, () => 10));
+    }
+
+    [Fact]
+    public void Drain_PurchaseCapStillBlocksTheFirstCall()
+    {
+        var frame = new FrameBudget(1, 3).StartFrame();
+        frame.Drain(() => true, () => 0);
+        int calls = 0;
+        Assert.Equal(0, frame.Drain(() => { calls++; return true; }, () => 10));
+        Assert.Equal(0, calls);
+    }
 }

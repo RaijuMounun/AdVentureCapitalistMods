@@ -84,6 +84,7 @@ namespace AC.Auto
                 return;
             if (!AutoPlugin.Enabled.Value)
             {
+                lastRunKey = null;
                 Status = "off (F11)";
                 return;
             }
@@ -95,6 +96,7 @@ namespace AC.Auto
             bool isEvent = GameServices.Balance?.IsActiveBalanceAnEvent() ?? false;
             if (!AutoRules.AllowedHere(isEvent, AutoPlugin.RunOnEvents.Value))
             {
+                lastRunKey = null;
                 Status = "paused: event planet (turn on Run on events)";
                 Next.Clear();
                 return;
@@ -109,8 +111,10 @@ namespace AC.Auto
             {
                 Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, once: true);
                 Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, once: true);
-                Step(Category.Reset, AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value),
-                    ResetAtPeak, frame, clock, once: true);
+                bool resetOn = AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value);
+                if (!resetOn)
+                    lastRunKey = null; // not watched: the run's start is unknown when the row comes back
+                Step(Category.Reset, resetOn, ResetAtPeak, frame, clock, once: true);
             }
             clock.Restart();
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
@@ -138,8 +142,10 @@ namespace AC.Auto
             string planet = GameServices.Balance?.ActivePlanetName ?? "?";
             int resets = GameHooks.TimesPrestiged(prestige);
             string runKey = planet + ":" + resets;
-            // A gap (the row was off, or the planet was an event) means AC.Auto did not watch the run throughout.
-            if (now - lastSeen > 2)
+            // A long gap means AC.Auto did not watch the run throughout. Not 2 s: a big reset can freeze the game
+            // that long, which made the next run's start "unknown" (Eren, 2026-12-19). Turning the row off or a
+            // paused event planet clears lastRunKey directly (Tick).
+            if (now - lastSeen > 30)
                 lastRunKey = null;
             lastSeen = now;
             if (runKey != lastRunKey)
