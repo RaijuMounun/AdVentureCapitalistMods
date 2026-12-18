@@ -282,6 +282,15 @@ Implementation notes:
 - It buys in the game's order: `OnPurchaseSuccess`, then take the angels, so an error in the grant costs
   nothing (PR 16 review).
 
+Checked in game (2026-12-18, Earth reset from 2.135M to 399.08M angels, b = 0.045):
+
+- Dry run: `would spend angels: 2 for 110.000 angels, +695,476 million at run end: 0057, 0058`. The same
+  inputs from the probe CSV give +6.955e8 by hand. 0059 (+0.02 for 1e8, a quarter of the angels) does not pay.
+- Live, with the safe buy off so this path did the buying: `done for this run: bought 2 of 2`, angels
+  399.08M → 398.97M (−110k), and the ramp ran on as before (+344M pending after about 40 s).
+- Known limit: in dry run with the safe buy on, this row waits for the safe buy, which only decides live. Turn
+  the safe buy off to preview this plan.
+
 ## Risks
 
 | Risk | Handling |
