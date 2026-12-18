@@ -1,8 +1,8 @@
-# Spec 002: Speed (v0.1)
+# Spec 002: Speed (v0.2)
 
 Status: approved 2026-12-18 (FPS limit reduced to vsync / unlimited until we measure).
-Implemented as AC.Speed 0.1.0. Criteria 1-6 and 8 checked in game 2026-12-18 (see `docs/game-internals.md`,
-"AC.Speed runtime check"); 7 (ad and event timers) not checked in game, covered by code review only.
+Implemented as AC.Speed 0.1.0. Criteria 1-8 checked in game 2026-12-18 (see `docs/game-internals.md`, "AC.Speed runtime check").
+v0.2 as AC.Speed 0.2.0: criteria 9 and 10 checked in game 2026-12-18 ("AC.Speed 0.2.0 runtime check").
 
 ## Goal
 
@@ -51,16 +51,27 @@ Rejected alternatives:
 | Scale `deltaTime` in `HotTickObservable` | Same problem: feeds `RealTicks` |
 | Grant cash through `GeneratorService.CalculateEarnings` (time-warp math) every second | Writes currency directly; harder to reason about, bigger account risk. Kept as a later option if the frame cap is too low |
 
+## v0.2 additions (approved by Eren 2026-12-18)
+
+5. **Short cycles.** A managed business whose cycle is under 0.1 s leaves the timer: `GeneratorService` pays it
+   `GetGeneratorProduction(model, 0.1 / Duration)` every 0.1 s of real time instead. A Harmony prefix on
+   `GetGeneratorProduction` multiplies `cyclesCompleted` by the multiplier for exactly those businesses
+   (`Timer.Duration < 0.1`, managed, and more than 1 cycle: the timer path pays exactly 1 and is already sped up),
+   so they speed up too. Money still comes from the game's own payout path.
+6. **FPS steps.** Unlocked runs at 600-680 FPS on Eren's machine, so the FPS option becomes a row:
+   game default (vsync, 180 Hz here), 240, 360, 480, unlimited. Config `FpsLimit` (0 = game default,
+   -1 = unlimited) replaces `UnlockFps`.
+
 ## Speed tab (F8 menu)
 
 | Control | Kind |
 |---|---|
 | Speed on/off | Toggle (default **off**) |
 | Multiplier: 2, 5, 10, 20, 50, 100 | Button row (default 10) |
-| FPS: game default (vsync) or unlimited | Toggle (default: game default) |
+| FPS: game default (vsync), 240, 360, 480, unlimited | Button row (default: game default) |
 | Measured FPS, current `Time.timeScale` | Labels |
 
-Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `UnlockFps`, `ToggleKey` (default `F10`).
+Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `FpsLimit`, `ToggleKey` (default `F10`).
 
 ## AC.Logic (tested, under the mutation gate)
 
@@ -78,8 +89,14 @@ Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `UnlockFp
    real UTC time (the bug we are avoiding).
 5. Close and reopen the game (normal close): progress is kept; offline earnings look normal (not 10×).
 6. Setting UnityExplorer's time scale to 2 shows the red warning in the Speed tab.
-8. With FPS unlocked, the Speed tab shows the measured FPS; the number goes into `docs/game-internals.md`.
 7. Ad cooldowns and event timers still run at real speed (spot check).
+8. With FPS unlocked, the Speed tab shows the measured FPS; the number goes into `docs/game-internals.md`.
+
+v0.2:
+
+9. At x10, the lemon stand (managed, 0.02 s cycle here) earns about 10× per second (State tab cash/s or the
+   per-second label above it).
+10. Each FPS step limits the measured FPS to about that number; game default returns to vsync.
 
 ## Risks
 

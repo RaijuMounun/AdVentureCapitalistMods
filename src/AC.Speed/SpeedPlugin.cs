@@ -16,12 +16,12 @@ namespace AC.Speed
     public sealed class SpeedPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.speed";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
         internal static ConfigEntry<float> Multiplier = null!;
-        internal static ConfigEntry<bool> UnlockFps = null!;
+        internal static ConfigEntry<int> FpsLimit = null!;
         private ConfigEntry<KeyCode> toggleKey = null!;
 
         private readonly FrameRate frameRate = new FrameRate();
@@ -37,8 +37,8 @@ namespace AC.Speed
             Log = Logger;
             Enabled = Config.Bind("Speed", "Enabled", false, "Speed up business cycles.");
             Multiplier = Config.Bind("Speed", "Multiplier", 10f, "How many times faster business cycles run.");
-            UnlockFps = Config.Bind("Speed", "UnlockFps", false,
-                "Turn vsync off and remove the frame limit. Businesses pay out at most once per frame.");
+            FpsLimit = Config.Bind("Speed", "FpsLimit", FpsMode.GameDefault,
+                "0 = the game's own vsync, -1 = no limit, otherwise a frame limit with vsync off. Businesses on the timer pay out at most once per frame.");
             toggleKey = Config.Bind("Keys", "ToggleKey", KeyCode.F10, "Turns speed on and off.");
 
             ModMenu.Register("Speed", tab.Draw);
@@ -56,7 +56,7 @@ namespace AC.Speed
         private void Update()
         {
             frameRate.Tick(Time.unscaledDeltaTime);
-            FpsUnlock.Apply(UnlockFps.Value);
+            FpsUnlock.Apply(FpsLimit.Value);
             tab.Tick();
         }
 
@@ -99,16 +99,17 @@ namespace AC.Speed
     {
         private static bool applied;
 
-        public static void Apply(bool unlock)
+        public static void Apply(int limit)
         {
-            if (!unlock && !applied)
+            bool custom = limit != FpsMode.GameDefault;
+            if (!custom && !applied)
                 return;
-            var (vSync, target) = FpsMode.Settings(unlock);
+            var (vSync, target) = FpsMode.Settings(limit);
             if (QualitySettings.vSyncCount != vSync)
                 QualitySettings.vSyncCount = vSync;
             if (Application.targetFrameRate != target)
                 Application.targetFrameRate = target;
-            applied = unlock;
+            applied = custom;
         }
     }
 }
