@@ -224,7 +224,7 @@ Known limits (PR 15 review): the fallback checks each item against 1% of the ang
 falls after every buy, so it can stop a little earlier than the game's button (it never buys more). Turning on
 dry run mid-queue pauses it (`SafeAngelQueue`, tested).
 
-## Phase 4b: spend angels when the run ends with more (design, for Eren's approval)
+## Phase 4b: spend angels when the run ends with more (AC.Auto 0.6.0, approved 2026-12-18)
 
 ### What the table holds (Earth, dumped 2026-12-18 with the reward fields)
 
@@ -265,6 +265,16 @@ Inputs and guesses:
   of the angels on hand in one run.
 - Done when: dry run on Earth logs the plan with the numbers; live, the angels drop by the plan's cost and the
   output multiplier rises; nothing repeats in the same run.
+
+Implementation notes:
+
+- Inputs come from the game: A from the angel inventory, T = `GetCashSoFar() − earned this run`, b =
+  `CurrentPerPrestigePointBonus`, rate = the private `accumulationRate`. If any of them is not a finite double
+  (very late planets pass 1e308), the row says so and buys nothing.
+- It waits while the safe angel buy still has items queued or in flight, so the two never buy the same item.
+- Candidates are the unowned angel upgrades with target `generators` and effect `output` (×intensity, the
+  game's `FromPercentCompounding`) or `baseAngelEffectiveness` (+intensity to b, added in
+  `PrestigeService.UpdatePrestigeProductionModifier`). Rewards and single-business upgrades are left out.
 
 ## Risks
 

@@ -26,6 +26,7 @@ namespace AC.Auto
             Row(AutoPlayer.Category.Managers, AutoPlugin.BuyManagers, "Buy cash managers");
             Row(AutoPlayer.Category.Upgrades, AutoPlugin.BuyUpgrades, "Buy cash upgrades");
             Row(AutoPlayer.Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades, "Buy safe angel upgrades once per run (game's button)");
+            Row(AutoPlayer.Category.AngelSpend, AutoPlugin.SpendAngelsSmart, "Spend angels when the run ends with more (once per run)");
             Row(AutoPlayer.Category.Businesses, AutoPlugin.BuyBusinesses, "Buy businesses (cheapest next milestone)");
 
             GUILayout.BeginHorizontal();

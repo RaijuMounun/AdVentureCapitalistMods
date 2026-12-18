@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
@@ -25,6 +25,9 @@ namespace AC.Auto
         internal static ConfigEntry<bool> BuyUpgrades = null!;
         internal static ConfigEntry<bool> BuyBusinesses = null!;
         internal static ConfigEntry<bool> BuySafeAngelUpgrades = null!;
+        internal static ConfigEntry<bool> SpendAngelsSmart = null!;
+        internal static ConfigEntry<float> ExpectedRunGain = null!;
+        internal static ConfigEntry<float> MaxAngelSpendPercent = null!;
         internal static ConfigEntry<float> SpendPercent = null!;
         internal static ConfigEntry<bool> RunOnEvents = null!;
         internal static ConfigEntry<bool> ProbeEnabled = null!;
@@ -43,6 +46,9 @@ namespace AC.Auto
             BuyUpgrades = Config.Bind("Auto", "BuyUpgrades", false, "Buy the cheapest affordable cash upgrade.");
             BuyBusinesses = Config.Bind("Auto", "BuyBusinesses", false, "Buy toward the cheapest next milestone.");
             BuySafeAngelUpgrades = Config.Bind("Auto", "BuySafeAngelUpgrades", false, "Once per run, press the game's \"buy safe angel upgrades\" (up to 1% of angels).");
+            SpendAngelsSmart = Config.Bind("Angels", "SpendAngelsSmart", false, "Once per run, buy the angel upgrades that end the run with more angels (spec 005 phase 4b).");
+            ExpectedRunGain = Config.Bind("Angels", "ExpectedRunGain", 1f, "Expected angels from a reset, as a multiple of the angels on hand (1 = the run doubles them).");
+            MaxAngelSpendPercent = Config.Bind("Angels", "MaxAngelSpendPercent", 50f, "At most this % of the angels on hand is spent in one run (1-100).");
             SpendPercent = Config.Bind("Auto", "SpendPercent", 100f, "A purchase may cost at most this % of cash (1-100).");
             RunOnEvents = Config.Bind("Auto", "RunOnEvents", false, "Also play event planets. Off: AC.Auto pauses while an event is open.");
             ProbeEnabled = Config.Bind("Probe", "Enabled", true, "Spec 005 measurement: CSV row a second and upgrade tables in BepInEx/AC.Auto. Read-only.");
