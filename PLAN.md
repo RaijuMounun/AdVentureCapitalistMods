@@ -18,6 +18,6 @@ After each step give Eren a short summary and get approval before the next one.
 2. Spec 004 (draft `docs/specs/004-qol-buy-amount.md`): right-click on the buy-amount button steps back (AC.QoL).
    Done as AC.QoL 0.1.0, checked on Earth and on an event.
 3. Spec 005 (design draft `docs/specs/005-angels.md`): the angel loop: probe, fast ramp, angel upgrades, timed
-   auto reset. Eren's priority, 2026-12-18. Waiting for approval.
+   auto reset. Eren's priority, approved 2026-12-18. Phase 1 (probe) next.
 4. Mini game bots: play the game's mini games automatically (Adventures → Mini Oyunlar). After 005. Its own spec.
 5. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
