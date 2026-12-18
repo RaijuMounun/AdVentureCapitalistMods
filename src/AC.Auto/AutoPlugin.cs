@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.10.0";
+        public const string Version = "0.11.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
@@ -31,6 +31,8 @@ namespace AC.Auto
         internal static ConfigEntry<bool> AutoReset = null!;
         internal static ConfigEntry<bool> AutoResetOnEvents = null!;
         internal static ConfigEntry<bool> ClaimGoals = null!;
+        internal static ConfigEntry<bool> PlayLemonade = null!;
+        internal static ConfigEntry<bool> LemonadeDryRun = null!;
         internal static ConfigEntry<bool> ResetDryRun = null!;
         internal static ConfigEntry<float> ResetMinRunSeconds = null!;
         internal static ConfigEntry<float> ResetMinPendingRatio = null!;
@@ -65,6 +67,8 @@ namespace AC.Auto
             ResetDropPercent = Config.Bind("Reset", "DropPercent", 2f, "R(t) must be this % under its peak ...");
             ResetWindowSeconds = Config.Bind("Reset", "WindowSeconds", 5f, "... and the peak this many real seconds ago.");
             ClaimGoals = Config.Bind("Auto", "ClaimGoals", false, "Claim finished goals (spec 006). Goals with a chest reward are left for you.");
+            PlayLemonade = Config.Bind("Minigames", "PlayLemonade", false, "Play a lemonade stand round you started (slices fruit, never bombs) and claim the free tokens (spec 007).");
+            LemonadeDryRun = Config.Bind("Minigames", "LemonadeDryRun", true, "Only log \"would slice\"; turn off to let the bot slice. The free token claim stays live (the global DryRun stops it).");
             SpendPercent = Config.Bind("Auto", "SpendPercent", 100f, "A purchase may cost at most this % of cash (1-100).");
             RunOnEvents = Config.Bind("Auto", "RunOnEvents", false, "Also play event planets. Off: AC.Auto pauses while an event is open.");
             ProbeEnabled = Config.Bind("Probe", "Enabled", true, "Spec 005 measurement: CSV row a second and upgrade tables in BepInEx/AC.Auto. Read-only.");
@@ -85,6 +89,16 @@ namespace AC.Auto
 
         private void Update()
         {
+            try
+            {
+                player.Lemonade.Tick();
+            }
+            catch (Exception e)
+            {
+                // Once, then off: it runs every frame (spec 007 part B).
+                PlayLemonade.Value = false;
+                Log.LogError($"Lemonade bot failed, turned off: {e}");
+            }
             player.Tick();
             player.Probe.Tick();
         }

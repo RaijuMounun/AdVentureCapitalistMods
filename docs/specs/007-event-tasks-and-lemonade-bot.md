@@ -64,6 +64,17 @@ points there by doing goals: the event's "Hedefler" screen is a different system
   A dry run mode logs "would slice X" without slicing, so a round played by hand checks the detection at no extra
   cost.
 
+### Review fixes and in-game check (AC.Auto 0.11.0)
+
+- PR 22 review: `IsFreeClaimReady` reads true until `EndUISetup` applies the saved cooldown, so the claim now also
+  waits for the service's `isSetUp`; the reflection on private members is built inside `Tick`, so a renamed
+  field turns only the bot off; the slice view is found once per round. The free claim stays live with the
+  lemonade dry run on (that one covers slicing); the global dry run stops it.
+- The first 0.11.0 build claimed 10 free tokens at launch, possibly before the cooldown was loaded. After the
+  fix it no longer claims at launch.
+- Round played live (2026-12-19, 10 tokens): 3 stars, every order complete, the "missed beets" bonus (no bomb
+  sliced), total 4352, reward 50 chest keys. The Earth goals "collect free tokens" and "play mini games" are done.
+
 ## Out of scope
 
 - **Business Blocks** (the second mini game): its code has networking and matchmaking, but Eren says the
