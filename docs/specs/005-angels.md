@@ -201,8 +201,12 @@ the button.
 - Once per run (planet + reset count, `OncePerRun`), it calls
   `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angel currency)`. That is the button's own
   code: unowned angel upgrades in list order, up to 1% of angels on hand.
-- It needs the game's "buy all" to be unlocked. That comes from a cash upgrade, so it is gone after a reset and
-  returns once AC.Auto rebuys that upgrade. Until then the row says "waiting for the game's buy all".
+- The game's "buy all" is unlocked on events after the first reset, but on planets only by the **quickbuy
+  manager** (`manager.generator.earth.quickbuy`, `ManagerService.CheckQuickBuyManagerPurchased`). When it is
+  unlocked, AC.Auto calls the button's function. Otherwise it takes the same list once per run and buys it one
+  at a time through `UpgradeService.AttemptUpgradePurchase`. It stops at any item above 1% of the angels at that
+  moment, so the game never shows its "spend angels?" confirmation. (Found in game 2026-12-18: on Earth the
+  first design waited forever.)
 - The row previews the press with `SafeAngel.Plan` (AC.Logic, the game's rule, tested): "N for X angels".
 - It only counts upgrades paid in the current planet's angels, so a stale service after a planet switch buys
   nothing.
