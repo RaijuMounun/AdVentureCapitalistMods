@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.8.0";
+        public const string Version = "0.9.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
@@ -30,6 +30,7 @@ namespace AC.Auto
         internal static ConfigEntry<float> MaxAngelSpendPercent = null!;
         internal static ConfigEntry<bool> AutoReset = null!;
         internal static ConfigEntry<bool> AutoResetOnEvents = null!;
+        internal static ConfigEntry<bool> ClaimGoals = null!;
         internal static ConfigEntry<bool> ResetDryRun = null!;
         internal static ConfigEntry<float> ResetMinRunSeconds = null!;
         internal static ConfigEntry<float> ResetMinPendingRatio = null!;
@@ -63,6 +64,7 @@ namespace AC.Auto
             ResetMinPendingRatio = Config.Bind("Reset", "MinPendingRatio", 0.5f, "Never reset with fewer pending angels than this multiple of the angels on hand.");
             ResetDropPercent = Config.Bind("Reset", "DropPercent", 2f, "R(t) must be this % under its peak ...");
             ResetWindowSeconds = Config.Bind("Reset", "WindowSeconds", 5f, "... and the peak this many real seconds ago.");
+            ClaimGoals = Config.Bind("Auto", "ClaimGoals", false, "Claim finished goals (spec 006). Goals with a chest reward are left for you.");
             SpendPercent = Config.Bind("Auto", "SpendPercent", 100f, "A purchase may cost at most this % of cash (1-100).");
             RunOnEvents = Config.Bind("Auto", "RunOnEvents", false, "Also play event planets. Off: AC.Auto pauses while an event is open.");
             ProbeEnabled = Config.Bind("Probe", "Enabled", true, "Spec 005 measurement: CSV row a second and upgrade tables in BepInEx/AC.Auto. Read-only.");

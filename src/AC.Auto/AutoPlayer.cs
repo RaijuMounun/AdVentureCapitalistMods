@@ -10,6 +10,7 @@ using HyperDrive.Common.Tasks;
 using HyperDrive.StorePurchasing;
 using IdleEngine.Upgrades;
 using Scaffold.Generators;
+using Scaffold.Goals;
 using Scaffold.Managers;
 using Scaffold.Prestige;
 using Scaffold.Upgrades;
@@ -27,9 +28,10 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset, Goals }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
+        private string? goalLoggedFor;
         private readonly RefreshGate decisionGate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
@@ -116,12 +118,46 @@ namespace AC.Auto
                 if (!resetOn)
                     lastRunKey = null; // not watched: the run's start is unknown when the row comes back
                 Step(Category.Reset, resetOn, ResetAtPeak, frame, clock, once: true);
+                Step(Category.Goals, AutoPlugin.ClaimGoals.Value, ClaimGoal, frame, clock, once: true);
             }
             clock.Restart();
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
+        }
+
+        /// <summary>Spec 006: claim one finished goal per decision tick (claiming draws the next goal).</summary>
+        private bool ClaimGoal(Category category)
+        {
+            var service = GameHooks.Goals(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false);
+            if (service == null || GameHooks.Managers == null)
+            {
+                Next[category] = "waiting for the goals";
+                return false;
+            }
+            var models = service.ActiveGoals.ToList();
+            var goals = models.Select(g => new GoalClaims.Goal(g.ID, g.Status == GoalStatus.Completed,
+                GoalClaims.IsChest(g.Definition.RewardInventoryID, g.Definition.RewardGachaID))).ToList();
+            Next[category] = GoalClaims.Status(goals);
+            string? id = GoalClaims.Pick(goals);
+            if (id == null)
+                return false;
+            var goal = models.First(g => g.ID == id);
+            string what = $"claim goal {id} (+{goal.RewardPoints} points"
+                + (string.IsNullOrEmpty(goal.Definition.RewardInventoryID) ? ")" : $", {goal.Definition.RewardAmount} {Name(goal.Definition.RewardInventoryID)})");
+            if (AutoPlugin.DryRun.Value)
+            {
+                if (goalLoggedFor != id)
+                    Record(category, what);
+                goalLoggedFor = id;
+                return false;
+            }
+            if (!GameHooks.ClaimGoal(service, goal))
+                return false;
+            Record(category, what);
+            AutoPlugin.Log.LogInfo($"AC.Auto {what}");
+            return true;
         }
 
         /// <summary>
