@@ -9,7 +9,9 @@ namespace AC.Speed
 {
     internal sealed class SpeedTab
     {
-        private static readonly float[] Multipliers = { 2, 5, 10, 20, 50, 100 };
+        private static readonly float[] Multipliers = { 10, 100, 1000, 10000, 100000 };
+        private string multiplierText = "";
+        private string? multiplierError;
 
         private sealed class Row
         {
@@ -79,10 +81,36 @@ namespace AC.Speed
             foreach (float m in Multipliers)
             {
                 bool selected = Mathf.Approximately(SpeedPlugin.Multiplier.Value, m);
-                if (GUILayout.Toggle(selected, $"x{m}", "Button", GUILayout.Width(50)) && !selected)
+                if (GUILayout.Toggle(selected, $"x{m:0}", "Button", GUILayout.Width(62)) && !selected)
+                {
                     SpeedPlugin.Multiplier.Value = m;
+                    multiplierError = null;
+                }
             }
             GUILayout.EndHorizontal();
+
+            // Any value from 1 to SpeedMath.MaxMultiplier (Eren, 2026-12-19).
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Now x{SpeedPlugin.Multiplier.Value:0.##}. Type:", GUILayout.Width(140));
+            // Return counts only while this box has focus (PR 25 review).
+            bool enter = Event.current.type == EventType.KeyDown
+                && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)
+                && GUI.GetNameOfFocusedControl() == "ac-speed-multiplier";
+            GUI.SetNextControlName("ac-speed-multiplier");
+            multiplierText = GUILayout.TextField(multiplierText, GUILayout.Width(110));
+            if (GUILayout.Button("Set", GUILayout.Width(50)) || (enter && multiplierText.Length > 0))
+            {
+                double? typed = SpeedMath.ParseMultiplier(multiplierText);
+                multiplierError = typed == null ? $"\"{multiplierText}\" is not a number from 1 to {SpeedMath.MaxMultiplier}" : null;
+                if (typed != null)
+                {
+                    SpeedPlugin.Multiplier.Value = (float)typed.Value;
+                    multiplierText = "";
+                }
+            }
+            GUILayout.EndHorizontal();
+            if (multiplierError != null)
+                Red(multiplierError);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("FPS limit:", GUILayout.Width(80));

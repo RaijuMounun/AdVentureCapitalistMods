@@ -14,7 +14,49 @@ public class SpeedMathTests
     [Fact] public void Huge_IsClampedToMax() => Assert.Equal(100L * (SpeedMath.MaxMultiplier - 1), SpeedMath.ExtraTicks(100, 1e9));
     [Fact] public void AtMax_NotClamped() => Assert.Equal(100L * (SpeedMath.MaxMultiplier - 1), SpeedMath.ExtraTicks(100, SpeedMath.MaxMultiplier));
     [Fact] public void Infinity_IsClampedToMax() => Assert.Equal(100L * (SpeedMath.MaxMultiplier - 1), SpeedMath.ExtraTicks(100, double.PositiveInfinity));
-    [Fact] public void MaxIs1000() => Assert.Equal(1000, SpeedMath.MaxMultiplier);
+    // Raised from 1000 (Eren, 2026-12-19: at the angel wall, speed is the lever).
+    [Fact] public void MaxIsOneMillion() => Assert.Equal(1_000_000, SpeedMath.MaxMultiplier);
+
+    [Theory]
+    [InlineData("1000", 1000.0)]
+    [InlineData(" 250 ", 250.0)]
+    [InlineData("x500", 500.0)]
+    [InlineData("X500", 500.0)]
+    [InlineData("1e5", 100000.0)]
+    [InlineData("2.5", 2.5)]
+    [InlineData("2,5", 2.5)]
+    [InlineData("1", 1.0)]
+    [InlineData("1000000", 1000000.0)]
+    [InlineData("1e9", 1000000.0)]
+    // PR 25 review: a separator followed by exactly three digits groups thousands ("1,000" is not x1).
+    [InlineData("1,000", 1000.0)]
+    [InlineData("10,000", 10000.0)]
+    [InlineData("1,000,000", 1000000.0)]
+    [InlineData("1.000", 1000.0)]
+    [InlineData("100.000", 100000.0)]
+    [InlineData("1,5", 1.5)]
+    [InlineData("1.25", 1.25)]
+    public void Parse_Valid(string text, double expected) => Assert.Equal(expected, SpeedMath.ParseMultiplier(text));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("0.5")]
+    [InlineData("-5")]
+    [InlineData("NaN")]
+    [InlineData("x")]
+    [InlineData(null)]
+    // PR 25 review: strict parsing.
+    [InlineData("xx5")]
+    [InlineData("x 5")]
+    [InlineData("5 0")]
+    [InlineData("Infinity")]
+    [InlineData("1e999")]
+    [InlineData("1,000.5")]
+    [InlineData("0x10")]
+    public void Parse_Invalid_Null(string? text) => Assert.Null(SpeedMath.ParseMultiplier(text));
 
     [Fact] public void LongCycle_GetsFullMultiplier() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 3, false));
     [Fact] public void ShortCycle_CappedByFrames() => Assert.Equal(90, SpeedMath.EffectiveMultiplier(100, 180, 0.5, false), 9);
@@ -25,10 +67,10 @@ public class SpeedMathTests
     [Fact] public void NaN_IsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(double.NaN, 180, 3, false));
 
     // Review findings on PR 5.
-    [Fact] public void Effective_IsClampedToMax() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.EffectiveMultiplier(5000, 180, 60, false));
+    [Fact] public void Effective_IsClampedToMax() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.EffectiveMultiplier(5e9, 1e12, 60, false));
     // v0.2: short managed cycles are sped up through ProductionScale, without the frame cap.
     [Fact] public void ManagedUnderTenthSecond_GetsFullMultiplier() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 0.05, true));
-    [Fact] public void ManagedUnderTenthSecond_IsClamped() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.EffectiveMultiplier(5000, 180, 0.05, true));
+    [Fact] public void ManagedUnderTenthSecond_IsClamped() => Assert.Equal(SpeedMath.MaxMultiplier, SpeedMath.EffectiveMultiplier(5e9, 180, 0.05, true));
     [Fact] public void ManagedUnderTenthSecond_SpeedOffIsOne() => Assert.Equal(1, SpeedMath.EffectiveMultiplier(1, 180, 0.05, true));
     [Fact] public void ManagedAtTenthSecond_IsSpedUp() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 0.1, true), 9);
     [Fact] public void UnmanagedUnderTenthSecond_IsSpedUp() => Assert.Equal(9, SpeedMath.EffectiveMultiplier(10, 180, 0.05, false), 9);

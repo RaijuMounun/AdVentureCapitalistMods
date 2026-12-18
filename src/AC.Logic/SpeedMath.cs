@@ -5,7 +5,8 @@ namespace AC.Logic
     /// <summary>Math for AC.Speed (spec 002). Ticks are .NET ticks (100 ns), as the game's TimerService uses.</summary>
     public static class SpeedMath
     {
-        public const int MaxMultiplier = 1000;
+        /// <summary>Raised from 1000 (Eren, 2026-12-19): at the angel wall, speed is the lever.</summary>
+        public const int MaxMultiplier = 1_000_000;
 
         /// <summary>
         /// Ticks to add to the business timer channel this frame so it runs <paramref name="multiplier"/> times as
@@ -46,6 +47,35 @@ namespace AC.Logic
                 return 1;
             return Clamp(multiplier);
         }
+
+        /// <summary>
+        /// A multiplier typed in the Speed tab: "250", "x250", "1e5", "2,5", "2.5", "1,000" or "1.000". A comma or dot
+        /// followed by exactly three digits groups thousands; any other single one is the decimal point. Null when it
+        /// is not a finite number of at least 1; above <see cref="MaxMultiplier"/> it is clamped.
+        /// </summary>
+        public static double? ParseMultiplier(string? text)
+        {
+            if (text == null)
+                return null;
+            var m = MultiplierPattern.Match(text.Trim());
+            if (!m.Success)
+                return null;
+            string digits = m.Groups[1].Value;
+            digits = ThousandsPattern.IsMatch(digits) ? digits.Replace(",", "").Replace(".", "") : digits.Replace(',', '.');
+            if (!double.TryParse(digits + m.Groups[2].Value, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowExponent,
+                    System.Globalization.CultureInfo.InvariantCulture, out double value)
+                || double.IsInfinity(value) || !(value >= 1))
+                return null;
+            return Math.Min(value, MaxMultiplier);
+        }
+
+        // One optional leading x, digits with at most one separator kind, an optional exponent.
+        private static readonly System.Text.RegularExpressions.Regex MultiplierPattern =
+            new System.Text.RegularExpressions.Regex(@"^[xX]?(\d+(?:[.,]\d+)*)([eE][+-]?\d+)?$");
+
+        // 1,000 / 1.000 / 1,000,000: every separator is followed by exactly three digits.
+        private static readonly System.Text.RegularExpressions.Regex ThousandsPattern =
+            new System.Text.RegularExpressions.Regex(@"^\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*$");
 
         private static double Clamp(double multiplier) =>
             double.IsNaN(multiplier) ? 1 : Math.Max(1, Math.Min(multiplier, MaxMultiplier));
