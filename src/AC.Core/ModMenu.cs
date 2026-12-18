@@ -16,6 +16,9 @@ namespace AC.Core
         private static Vector2 scroll;
 
         internal static bool Visible { get; set; }
+
+        /// <summary>True while the menu is shown. Lets other mods skip work nobody can see.</summary>
+        public static bool IsOpen => Visible;
         internal static Rect WindowRect = new Rect(40, 40, 560, 480);
 
         /// <summary>Adds a tab. Tabs appear in registration order.</summary>
