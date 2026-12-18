@@ -185,6 +185,12 @@ Eren (2026-12-18): the baseline's 12 s is itself slowed down by the 0.25 s tick,
   restart, as before.
 - **Done when:** a reset measured with the probe gets back to pre-reset income clearly faster than the 12 s
   baseline, and the frame rate stays smooth.
+- **Checked 2026-12-18:** Eren reset the event (`ftue`) by hand 5 times with 0.4.0, in `probe-20261218-222705.csv`.
+  - In the first second after each reset, AC.Auto made about 95 purchases (the action count jumps by about 95).
+    With 0.3.0 that took about 15 s.
+  - Eren reports it plays smoothly ("çok iyi oldu").
+  - The R(t) peak in those runs fell around run second 24-28. Each reset multiplied the angels 5-21×.
+  - An Earth reset to compare with the 12 s baseline is still to do. It comes with phase 4a.
 
 ## Risks
 
