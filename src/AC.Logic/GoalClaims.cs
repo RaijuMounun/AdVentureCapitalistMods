@@ -24,6 +24,13 @@ namespace AC.Logic
             public bool Chest { get; }
         }
 
+        /// <summary>
+        /// The goal popup's rule (GoalDetailsPopupViewModel): the claim button becomes "open chest" only when the goal
+        /// has an item reward and a gacha id. A gacha id alone is a plain claim.
+        /// </summary>
+        public static bool IsChest(string? rewardInventoryId, string? rewardGachaId) =>
+            !string.IsNullOrEmpty(rewardInventoryId) && !string.IsNullOrEmpty(rewardGachaId);
+
         /// <summary>The first finished goal without a chest, or null. One per tick: claiming changes the list.</summary>
         public static string? Pick(IReadOnlyList<Goal> goals) => goals.FirstOrDefault(g => g.Done && !g.Chest)?.Id;
 

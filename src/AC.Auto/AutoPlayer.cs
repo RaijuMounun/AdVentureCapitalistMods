@@ -138,7 +138,7 @@ namespace AC.Auto
             }
             var models = service.ActiveGoals.ToList();
             var goals = models.Select(g => new GoalClaims.Goal(g.ID, g.Status == GoalStatus.Completed,
-                string.IsNullOrEmpty(g.Definition.RewardInventoryID) && !string.IsNullOrEmpty(g.Definition.RewardGachaID))).ToList();
+                GoalClaims.IsChest(g.Definition.RewardInventoryID, g.Definition.RewardGachaID))).ToList();
             Next[category] = GoalClaims.Status(goals);
             string? id = GoalClaims.Pick(goals);
             if (id == null)

@@ -19,7 +19,9 @@ are done, so points and rewards never wait for Eren.
   2. `InitUIActivity.GrantGoalPopupReward(goal)` (private). If the goal has `RewardInventoryID`, it calls
      `grantRewardService.GrantRewards([RewardData(RewardInventoryID, RewardAmount)])` and plays the reward
      animation.
-  Goals with `RewardGachaID` instead open a chest (`OpenGoalPopupGachaReward`, Capcom events only).
+  A goal with both `RewardInventoryID` and `RewardGachaID` gets an "open chest" button instead
+  (`OpenGoalPopupGachaReward`, Capcom events only); a gacha id alone is a plain claim (PR 20 review,
+  `GoalDetailsPopupViewModel`). `GoalClaims.IsChest` follows that rule.
 
 ## Design
 
