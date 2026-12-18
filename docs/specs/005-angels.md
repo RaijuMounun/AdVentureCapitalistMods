@@ -121,14 +121,24 @@ save backup before anything that writes game state.
 
 - `Probe` in AC.Auto, toggle `[Probe] Enabled` (default on), read-only. Once a second it appends a row to
   `BepInEx/AC.Auto/probe-<time>.csv`. The columns are `ProbeRow.Header` in AC.Logic, a pinned file format.
-- Run time starts at a reset seen while the game runs (`timesPrestiged` changes), so R(t) is empty until the
-  first reset after launch.
-- `earnPerSecond` is the change in this run's earnings over the second, so purchases do not distort it.
+- Run time starts at a reset seen while the game runs (that planet's `timesPrestiged` changes; each planet
+  keeps its own clock, and a planet switch is not a reset), so R(t) is empty until the first reset after launch.
+- `earnPerSecond` is the change in this run's earnings over the second, so purchases do not distort it. It is
+  empty on the first row after a planet switch or a reset. Values past 1e308 are written as empty cells.
 - Once per planet load it writes `tables-<planet>-<time>.json`: every angel and cash upgrade (id, cost, target,
   effect, intensity, owned) and every business definition.
 - The Auto tab shows the probe status and R(t) in ln per hour.
 - Done when: the CSV and the tables file appear in the game folder, R(t) appears after a reset, and the run
   clock restarts on the next reset.
+
+### First probe output (2026-12-18, build before the PR 13 review fixes)
+
+- Earth: 9,950 angels pending, 0 on hand. The bonus per angel is **0.045-0.055, not 0.02**: Earth cash upgrades
+  raise angel effectiveness too (they reset with the run).
+- 194 Earth angel upgrades: 109 raise output (all businesses or one), 4 raise angel effectiveness (+0.02 each),
+  and 81 have no modifier (rewards). The first one is ×3 for all businesses at 10,000 angels.
+- The event's internal planet id is `ftue`. Eren had 12 resets and 1.29e9 angels there. The old build read the
+  switch to it as a reset, which the review fix covers.
 
 ## Risks
 

@@ -33,8 +33,7 @@ namespace AC.Auto
         private readonly string dir = Path.Combine(Paths.BepInExRootPath, "AC.Auto");
         private string? csvPath;
         private UpgradeService? dumpedFor;
-        private double lastEarned = double.NaN;
-        private double lastTime = double.NaN;
+        private readonly RateTracker earnRate = new RateTracker();
         private bool failedOnce;
 
         internal Probe(ActionLog actions)
@@ -70,17 +69,17 @@ namespace AC.Auto
 
         private void WriteRow(BasePrestigeService prestige, double now)
         {
-            if (clock.Update(TimesPrestiged(prestige).Value, now))
-                AutoPlugin.Log.LogInfo("Probe: reset seen, run clock started");
+            string planet = Planet();
+            int resets = TimesPrestiged(prestige).Value;
+            if (clock.Update(planet, resets, now))
+                AutoPlugin.Log.LogInfo($"Probe: reset seen on {planet}, run clock started");
             double earned = prestige.GetTotalPrimaryCurrencyEarnedThisPrestige().ToDouble();
-            double rate = earned >= lastEarned ? (earned - lastEarned) / (now - lastTime) : double.NaN;
-            lastEarned = earned;
-            lastTime = now;
+            double rate = earnRate.Sample(planet + ":" + resets, earned, now);
 
             double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
             double pending = Pending(prestige).Value.ToDouble();
             double bonus = prestige.CurrentPerPrestigePointBonus.ToDouble();
-            double runSeconds = clock.RunSeconds(now) ?? double.NaN;
+            double runSeconds = clock.RunSeconds(planet, now) ?? double.NaN;
             LastGrowthRate = AngelMath.ResetGrowthRate(angels, pending, bonus, runSeconds);
 
             var generators = GameHooks.Generators.GetGeneratorModelList().Where(m => m.InventoryItemModel != null);
@@ -88,7 +87,7 @@ namespace AC.Auto
             {
                 now, runSeconds, GameHooks.Cash.Current.Value.ToDouble(), earned, rate,
                 prestige.GetCashSoFar().ToDouble(), angels, pending, bonus, AngelMath.Multiplier(angels, bonus),
-                LastGrowthRate, TimesPrestiged(prestige).Value,
+                LastGrowthRate, resets,
                 generators.Sum(m => m.InventoryItemModel.Current.Value.ToDouble()),
                 GameHooks.Upgrades?.OwnedUpgrades.Count ?? double.NaN,
                 GameHooks.Managers.ManagerModels.Count(m => m.IsUnlocked()),
@@ -101,7 +100,7 @@ namespace AC.Auto
                 File.WriteAllText(csvPath, ProbeRow.Header + Environment.NewLine);
                 AutoPlugin.Log.LogInfo("Probe writing " + csvPath);
             }
-            File.AppendAllText(csvPath, ProbeRow.Format(values, Planet()) + Environment.NewLine);
+            File.AppendAllText(csvPath, ProbeRow.Format(values, planet) + Environment.NewLine);
             Status = $"writing {Path.GetFileName(csvPath)}";
         }
 
@@ -110,7 +109,6 @@ namespace AC.Auto
             var upgrades = GameHooks.Upgrades;
             if (upgrades == null || ReferenceEquals(upgrades, dumpedFor))
                 return;
-            dumpedFor = upgrades;
             var root = new JObject
             {
                 ["planet"] = Planet(),
@@ -122,6 +120,7 @@ namespace AC.Auto
             };
             string path = Path.Combine(dir, $"tables-{Planet()}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
             File.WriteAllText(path, root.ToString(Formatting.Indented));
+            dumpedFor = upgrades; // only after a successful write, so a failed dump is retried (PR 13 review)
             AutoPlugin.Log.LogInfo("Probe wrote " + path);
         }
 
