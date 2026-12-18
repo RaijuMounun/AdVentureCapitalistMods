@@ -12,8 +12,7 @@ After each step give Eren a short summary and get approval before the next one.
 
 ## Next
 
-1. Speed follow-up (needs a spec 002 change): fixed FPS limit steps now that unlocked runs at 600-680; speed up
-   managed businesses with cycles under 0.1 s (they run on a real-time 0.1 s interval in
-   `GeneratorService.SetUpTimerSubscriptions`; a prefix on `GetGeneratorProduction` could scale their cycles).
+1. Spec 002 v0.2 (in progress): short-cycle businesses speed up, FPS steps.
 2. Spec 003: early automation.
-3. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
+3. Small QoL spec: right-click on the buy-amount button (x1/x10/x100/Max) cycles backwards. Eren's idea, 2026-12-18.
+4. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).

@@ -89,8 +89,8 @@ How saving works (decompiled, not traced at runtime):
 - x10 on the GENERATOR channel: the hockey countdown went 2:23 → 1:32 in about 5 s of real time.
 - After 5 minutes at x10, `TimerStampSaveKey.SaveTime` in a dump was 7 s behind real UTC (the last periodic save),
   not ahead. Compare: UnityExplorer time scale 100 put it about 2 minutes ahead.
-- Eren checked: speed off changes nothing; time scale 2 shows the red warning. Ad and event timers not checked
-  (the reviewer confirmed only business `CountdownTimer`s listen to the GENERATOR channel).
+- Eren checked: speed off changes nothing; time scale 2 shows the red warning. The x2 boost countdown did not speed up at x100
+  (only business `CountdownTimer`s listen to the GENERATOR channel).
 - Close and relaunch at x10 kept progress (131.3 B → 155.5 B, the gain matches about 70 s of x10 play after the
   relaunch).
 

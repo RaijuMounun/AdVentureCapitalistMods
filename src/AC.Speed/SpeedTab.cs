@@ -84,7 +84,16 @@ namespace AC.Speed
             }
             GUILayout.EndHorizontal();
 
-            SpeedPlugin.UnlockFps.Value = GUILayout.Toggle(SpeedPlugin.UnlockFps.Value, " Unlock FPS (vsync off, no limit)");
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("FPS limit:", GUILayout.Width(80));
+            foreach (int step in FpsMode.Steps)
+            {
+                bool selected = SpeedPlugin.FpsLimit.Value == step;
+                string label = step == FpsMode.GameDefault ? "Game" : step == FpsMode.Unlimited ? "None" : step.ToString();
+                if (GUILayout.Toggle(selected, label, "Button", GUILayout.Width(55)) && !selected)
+                    SpeedPlugin.FpsLimit.Value = step;
+            }
+            GUILayout.EndHorizontal();
             GUILayout.Label($"FPS: {frameRate.Fps:0}   Time scale: {Time.timeScale:0.##}");
             GUILayout.Space(6);
 
@@ -101,7 +110,7 @@ namespace AC.Speed
                 GUILayout.Label($"x{r.Effective:0.#}");
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("* a business pays out at most once per frame: at most FPS × cycle seconds.");
+            GUILayout.Label("* on the timer a business pays out at most once per frame: at most FPS × cycle seconds.");
         }
 
         private static void Red(string text)

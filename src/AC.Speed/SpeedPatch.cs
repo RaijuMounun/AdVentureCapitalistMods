@@ -1,6 +1,7 @@
 using System;
 using AC.Logic;
 using HarmonyLib;
+using Scaffold.Generators;
 using Scaffold.Times;
 
 namespace AC.Speed
@@ -29,6 +30,33 @@ namespace AC.Speed
             {
                 failed = true;
                 SpeedPlugin.Log.LogError($"Speed patch failed, speed is off until restart: {e}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Managed businesses with a cycle under 0.1 s leave the timer: GeneratorService pays them
+    /// GetGeneratorProduction(model, 0.1 / Duration) every 0.1 s of real time, so SpeedPatch cannot reach them.
+    /// Scaling cyclesCompleted for exactly those businesses speeds them up through the game's own payout. Spec 002 v0.2.
+    /// </summary>
+    [HarmonyPatch(typeof(GeneratorService), "GetGeneratorProduction")]
+    internal static class ShortCyclePatch
+    {
+        private static bool failed;
+
+        private static void Prefix(GeneratorModel generatorModel, ref double cyclesCompleted)
+        {
+            if (failed || !SpeedPlugin.Enabled.Value || generatorModel?.Timer == null)
+                return;
+            try
+            {
+                cyclesCompleted *= SpeedMath.ProductionScale(
+                    SpeedPlugin.Multiplier.Value, generatorModel.Timer.Duration, generatorModel.IsAutomated());
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                SpeedPlugin.Log.LogError($"Short cycle patch failed, short cycles run at normal speed until restart: {e}");
             }
         }
     }

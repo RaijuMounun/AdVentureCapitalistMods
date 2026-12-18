@@ -20,17 +20,32 @@ namespace AC.Logic
         }
 
         /// <summary>
-        /// The speed a business really gets: it pays out at most once per frame, so at most fps × cycle length
-        /// times real speed, and never above <see cref="MaxMultiplier"/>. Managed businesses with a cycle under
-        /// 0.1 s run on a real-time interval instead of the timer (GeneratorService.SetUpTimerSubscriptions), so
-        /// they are not sped up. Never below 1.
+        /// The speed a business really gets, never above <see cref="MaxMultiplier"/> and never below 1. A business on
+        /// the timer pays out at most once per frame, so at most fps × cycle length times real speed. Managed
+        /// businesses with a cycle under 0.1 s are paid on a real-time interval instead and sped up through
+        /// <see cref="ProductionScale"/>, with no frame cap.
         /// </summary>
         public static double EffectiveMultiplier(double multiplier, double fps, double cycleSeconds, bool managed)
         {
-            if (managed && cycleSeconds < 0.1)
-                return 1;
+            if (managed && cycleSeconds < RealTimeCycleLimit)
+                return ProductionScale(multiplier, cycleSeconds, managed);
             double effective = Math.Min(Math.Min(multiplier, MaxMultiplier), fps * cycleSeconds);
             return double.IsNaN(effective) ? 1 : Math.Max(1, effective);
         }
+
+        /// <summary>
+        /// Factor for GeneratorService.GetGeneratorProduction's cyclesCompleted. Only managed businesses with a cycle
+        /// under 0.1 s, which GeneratorService.SetUpTimerSubscriptions pays every 0.1 s of real time instead of
+        /// through the timer; everything else is already sped up by the timer and gets 1.
+        /// </summary>
+        public static double ProductionScale(double multiplier, double cycleSeconds, bool managed)
+        {
+            if (!managed || !(cycleSeconds < RealTimeCycleLimit))
+                return 1;
+            return double.IsNaN(multiplier) ? 1 : Math.Max(1, Math.Min(multiplier, MaxMultiplier));
+        }
+
+        /// <summary>The game's own threshold (GeneratorService.SetUpTimerSubscriptions: Timer.Duration &lt; 0.1).</summary>
+        public const double RealTimeCycleLimit = 0.1;
     }
 }
