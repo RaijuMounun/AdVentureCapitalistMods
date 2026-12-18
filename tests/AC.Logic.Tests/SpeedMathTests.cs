@@ -28,6 +28,14 @@ public class SpeedMathTests
     [InlineData("1", 1.0)]
     [InlineData("1000000", 1000000.0)]
     [InlineData("1e9", 1000000.0)]
+    // PR 25 review: a separator followed by exactly three digits groups thousands ("1,000" is not x1).
+    [InlineData("1,000", 1000.0)]
+    [InlineData("10,000", 10000.0)]
+    [InlineData("1,000,000", 1000000.0)]
+    [InlineData("1.000", 1000.0)]
+    [InlineData("100.000", 100000.0)]
+    [InlineData("1,5", 1.5)]
+    [InlineData("1.25", 1.25)]
     public void Parse_Valid(string text, double expected) => Assert.Equal(expected, SpeedMath.ParseMultiplier(text));
 
     [Theory]
@@ -40,6 +48,14 @@ public class SpeedMathTests
     [InlineData("NaN")]
     [InlineData("x")]
     [InlineData(null)]
+    // PR 25 review: strict parsing.
+    [InlineData("xx5")]
+    [InlineData("x 5")]
+    [InlineData("5 0")]
+    [InlineData("Infinity")]
+    [InlineData("1e999")]
+    [InlineData("1,000.5")]
+    [InlineData("0x10")]
     public void Parse_Invalid_Null(string? text) => Assert.Null(SpeedMath.ParseMultiplier(text));
 
     [Fact] public void LongCycle_GetsFullMultiplier() => Assert.Equal(10, SpeedMath.EffectiveMultiplier(10, 180, 3, false));

@@ -114,6 +114,8 @@ v0.2:
   business already runs under 0.1 s per cycle, so speed reaches production through `ShortCyclePatch` with no frame
   cap, and income grows with the multiplier.
 - The Speed tab's presets are x10, x100, x1000, x10000 and x100000, and a text box takes any value from 1 to
-  1,000,000 ("250", "x250", "1e5", "2,5"; `SpeedMath.ParseMultiplier`). `MaxMultiplier` went from 1000 to
+  1,000,000 ("250", "x250", "1e5", "2,5", "1,000", "1.000"; `SpeedMath.ParseMultiplier`). A comma or dot followed
+  by exactly three digits groups thousands, any other single one is the decimal point; "xx5", "Infinity" and
+  "1e999" are refused. Return sets the value only while the box has focus. `MaxMultiplier` went from 1000 to
   1,000,000. `ExtraTicks` stays far from overflow (a 1 s frame is 1e7 ticks, times 1e6 is 1e13).
 

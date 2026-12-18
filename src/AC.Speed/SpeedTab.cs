@@ -82,15 +82,22 @@ namespace AC.Speed
             {
                 bool selected = Mathf.Approximately(SpeedPlugin.Multiplier.Value, m);
                 if (GUILayout.Toggle(selected, $"x{m:0}", "Button", GUILayout.Width(62)) && !selected)
+                {
                     SpeedPlugin.Multiplier.Value = m;
+                    multiplierError = null;
+                }
             }
             GUILayout.EndHorizontal();
 
             // Any value from 1 to SpeedMath.MaxMultiplier (Eren, 2026-12-19).
             GUILayout.BeginHorizontal();
             GUILayout.Label($"Now x{SpeedPlugin.Multiplier.Value:0.##}. Type:", GUILayout.Width(140));
+            // Return counts only while this box has focus (PR 25 review).
+            bool enter = Event.current.type == EventType.KeyDown
+                && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)
+                && GUI.GetNameOfFocusedControl() == "ac-speed-multiplier";
+            GUI.SetNextControlName("ac-speed-multiplier");
             multiplierText = GUILayout.TextField(multiplierText, GUILayout.Width(110));
-            bool enter = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Return;
             if (GUILayout.Button("Set", GUILayout.Width(50)) || (enter && multiplierText.Length > 0))
             {
                 double? typed = SpeedMath.ParseMultiplier(multiplierText);
