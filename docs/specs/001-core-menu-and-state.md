@@ -26,10 +26,12 @@ Why first:
    Unity version line and no errors. Close the game through its own exit.
 2. Install UnityExplorer (BepInEx 5 Mono build) for live inspection.
 3. Install `ilspycmd` as a global dotnet tool; decompile `Assembly-CSharp.dll` into `tools/out/` (gitignored).
-4. Back up the save folder (found in step 0.1, recorded in `docs/game-internals.md`) to a folder outside the repo.
-5. Discovery, written to `docs/game-internals.md`: where the current planet, cash, businesses (owned count,
-   cycle progress, manager) live; how the save is serialized; which input system is active; how the game
-   measures time (for spec 002).
+4. Discovery, written to `docs/game-internals.md`: where the new save lives (no local `.sav` after the first
+   launch; PlayFab, PlayerPrefs or on exit); where the current planet, cash, businesses (owned count, cycle
+   progress, manager) live; how the save is serialized; whether legacy `Input` is enabled (the new Input System
+   is); how the game measures time (for spec 002).
+5. Back up the save location found in step 4 to a folder outside the repo. If the save is server-side only,
+   record that instead; nothing local to back up. The old Steam Cloud saves are not used and not touched.
 
 If BepInEx fails to load, stop and report; fallback is the next BepInEx 5 release or MelonLoader 0.7.3 (Mono).
 
@@ -82,7 +84,7 @@ AdVentureCapitalistMods/
   GamePath.props.user       optional override, gitignored
   AdVentureCapitalistMods.sln
   src/AC.Core/              plugin: menu, state tab, dump
-  src/AC.Logic/             no Unity or game references: time-to-afford math, number formatting
+  src/AC.Logic/             no Unity or game references: time-to-afford math (on `double`)
   tests/AC.Logic.Tests/     xUnit
   .github/workflows/ci.yml  build and test AC.Logic; Stryker.NET on changed lines
 ```
@@ -103,7 +105,7 @@ AdVentureCapitalistMods/
 | Risk | Check | Fallback |
 |---|---|---|
 | BepInEx 5 does not load on 32-bit Unity 6 | Step 0.1 | Newer BepInEx 5 build, then MelonLoader 0.7.3 Mono |
-| Legacy `Input` is disabled (new Input System only) | Step 0.5 | Read keys through `UnityEngine.InputSystem.Keyboard.current` |
-| Numbers are a custom big-number type (`BigMath.Runtime`) | Discovery | Format through the game's own formatter; `AC.Logic` gets a double view |
+| Legacy `Input` is disabled (new Input System only) | Step 0.4 | Read keys through `UnityEngine.InputSystem.Keyboard.current` |
+| Cash is a custom big-number type (`BigMath.Runtime.dll` ships) | Step 0.4 | `AC.Core` formats numbers with the game's own formatter for display; `AC.Logic` works on a `double` view (time-to-afford math only) |
 | Save model holds tokens | Discovery | Field drop list, see Privacy |
 | IMGUI clicks fall through to the uGUI game screen | Criterion 6 | Disable the `EventSystem` while the pointer is over the window (RI.Core approach) |
