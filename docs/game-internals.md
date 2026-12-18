@@ -45,8 +45,13 @@ How saving works (decompiled, not traced at runtime):
   `GameSaveContainer.GetSaveData` serializes a `GameSaveContainerModel(timestamp, key, saveVersion, data)` with
   `JsonConvert` and writes it to PlayerPrefs `save.<key>` at once (local save).
 - The same data goes to PlayFab `UpdateUserData`, rate-limited by `SaveConfig.SavingTimerSeconds` unless forced.
-- `LoadGame(key)` prefers the local PlayerPrefs copy; it falls back to PlayFab data. Hashes in `.hash` and
-  `.hash.pending` resolve local vs remote conflicts.
+- `LoadGame(key)` always calls PlayFab `GetUserData` first. Only if that succeeds: the local PlayerPrefs copy
+  wins when it exists and deserializes (`TryGetLocalSerializedSaveData` does no hash check), otherwise the remote
+  data is used. After 5 failed PlayFab calls it publishes `GameSaveFailedEvent` and loads nothing: **no offline
+  load**. The `.hash` / `.hash.pending` keys are used by `TryResolveRemoteSaveData` (not read yet).
+- Payload: PlayerPrefs `save.<key>` holds JSON `GameSaveContainerModel { timestamp, key, saveVersion,
+  serializedGameData }`; `serializedGameData` comes from `JsonSaveService.TrySave` (in a HyperDrive assembly, not
+  Assembly-CSharp; inner format not read yet).
 - `GameSaveManager.ExportSave(...)` / `ImportSave(string)` exist: a ready-made JSON export path for the dump.
 - Consequence: anything a mod changes in game state reaches Hyper Hippo's server with the next remote save.
 - Backup: `reg export "HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!" <file>.reg` with the game closed.
@@ -70,7 +75,9 @@ How saving works (decompiled, not traced at runtime):
 |---|---|
 | `Scaffold.Generators.GeneratorService` | businesses ("generators"): `GetGeneratorModelList()`, `GetCashPerSecond()` (`BigDouble`), `CalculateEarnings`, `GetPredictedCost` |
 | `Scaffold.Generators.GeneratorModel` | one business: `ID`, `Definition`, `InventoryItemModel` (owned count), `AutomationManagerModel` (manager), `IsRunning`, `CurrentDuration`, `Timer`, `IsAutomated()` |
-| `GameController` (`BB.Game.System`) | belongs to the Business Blocks minigame, not the main game |
+| `GameController` (`BB.Game.System`) | probably the Business Blocks minigame, not the main game (inferred from the namespace) |
+| `Scaffold.Inventory.InventoryService` | currencies and items: `GetPaymentEntityCurrentProperty(id)` returns `IReadOnlyReactiveProperty<BigDouble>`; `GetModelByDefinitionID(id)` |
+| `CurrencyConstants` | currency ids: `primary` (cash, guess), `prestige` (angels, guess), `currency.premium` (gold, guess), `currency.upgrade`, ... |
 | `AdventureService`, `AdventurePlanetModel`, `AdventureViewModel` | planets (Earth, Moon, Mars) and events |
 | `ManagerService`, `ManagerModel`, `AutomationManagerModel` | managers (auto-run businesses) |
 | `InitUpgradeService`, `EzUpgradeService` | upgrades, "buy all affordable" button |
