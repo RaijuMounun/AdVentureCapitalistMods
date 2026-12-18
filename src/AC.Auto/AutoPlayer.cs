@@ -29,6 +29,7 @@ namespace AC.Auto
         internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
+        private readonly RefreshGate decisionGate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
         private readonly FailureCooldown failures = new FailureCooldown(10);
@@ -102,14 +103,20 @@ namespace AC.Auto
 
             var frame = budget.StartFrame();
             var clock = Stopwatch.StartNew();
+            // Once-per-run decisions: 4 times a second, called once each, outside the purchase budget. Every frame
+            // inside it, their scans used up the 3 ms and starved the categories after them (in-game check of 0.7.0).
+            if (dryRun || decisionGate.ShouldRun(Time.realtimeSinceStartup))
+            {
+                Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, once: true);
+                Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, once: true);
+                Step(Category.Reset, AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value),
+                    ResetAtPeak, frame, clock, once: true);
+            }
+            clock.Restart();
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
-            Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
-            Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
-            Step(Category.Reset, AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value),
-                ResetAtPeak, frame, clock, dryRun);
         }
 
         /// <summary>
@@ -201,9 +208,10 @@ namespace AC.Auto
 
         /// <summary>
         /// Runs one category. <paramref name="action"/> returns true when it bought something and may buy again in
-        /// this frame; live, it is repeated within the frame budget, in dry run it runs once.
+        /// this frame; it is repeated within the frame budget, or called once when <paramref name="once"/> (dry run,
+        /// and the once-per-run decisions).
         /// </summary>
-        private void Step(Category category, bool enabled, Func<Category, bool> action, FrameBudget.Frame frame, Stopwatch clock, bool dryRun)
+        private void Step(Category category, bool enabled, Func<Category, bool> action, FrameBudget.Frame frame, Stopwatch clock, bool once)
         {
             if (!enabled || broken.Contains(category))
             {
@@ -217,7 +225,7 @@ namespace AC.Auto
                 streaks[category] = streak = new ErrorStreak(20);
             try
             {
-                if (dryRun)
+                if (once)
                     action(category);
                 else
                     // At most 20 per category, so the later categories always get part of the frame (PR 14 review).

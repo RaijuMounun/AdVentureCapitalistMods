@@ -308,6 +308,10 @@ Eren (2026-12-18): it may reset unattended once its dry run looks right.
   tokens, no gold, and none of the reset popups open. The service also asks for an interstitial ad
   (`adplacement.interstitial.angelclaim`), exactly as it does when you press the button yourself.
 - If the reset throws, auto reset turns off until restart and is never retried (PR 17 review).
+- The three once-per-run decisions (safe angel buy, smart angel spend, auto reset) run four times a second,
+  each called once, outside the 3 ms purchase budget. Found in game with 0.7.0: run every frame inside the
+  budget, their scans used up the 3 ms, and the categories after them (smart spend, businesses, reset) never
+  ran.
 - Toggles: `AutoReset` (off), `ResetDryRun` (on: purchases stay live, the row logs "would reset now: +P
   angels, R peaked X s ago" once per run), `AutoResetOnEvents` (off: events stay manual, as this section
   originally said).
