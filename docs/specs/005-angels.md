@@ -388,5 +388,10 @@ fell back to "pending >= angels". At the Earth wall (3.6e113 angels, pending 1% 
 and every restart (there were many that day) started the wait again. Now AC.Auto watches the game's
 "earned this run" for 10 s, takes the income from it, and back-dates the run start by earned / income
 (`RunEstimate.SecondsBefore`). R(t) then decides as usual; the reset row shows "(estimated)". Income grows during a
-run, so the estimate is a lower bound: at worst the reset waits a little longer than the true peak.
+run, so with smooth income the estimate is a lower bound and the reset waits a little longer than the true peak.
+
+PR 26 review: a lump in "earned this run" (offline earnings, a bonus) or a speed lowered since the run began makes
+the estimate too long, and R(t) can then pass its "peak" at once. Accepted: a reset still needs pending of at
+least `MinPendingRatio` × angels (0.5 by default) and the minimum run time, so a too-early reset still adds at
+least half the angels on hand; it never loses angels, it only lands before the best moment.
 
