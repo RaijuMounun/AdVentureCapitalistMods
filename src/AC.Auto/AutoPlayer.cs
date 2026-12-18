@@ -37,7 +37,7 @@ namespace AC.Auto
         private readonly Dictionary<Category, float> heldUntil = new Dictionary<Category, float>();
         private readonly FrameBudget budget = new FrameBudget(50, 3);
         private readonly OncePerRun safeAngelPress = new OncePerRun();
-        private readonly Queue<string> safeAngelQueue = new Queue<string>();
+        private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
         private string? safeAngelRun;
 
         /// <summary>An async manager or upgrade purchase; each category has its own, so they never block each other.</summary>
@@ -272,9 +272,7 @@ namespace AC.Auto
                 return false;
             }
             safeAngelRun = runKey;
-            safeAngelQueue.Clear();
-            foreach (var u in unowned.Take(count))
-                safeAngelQueue.Enqueue(u.ID);
+            safeAngelQueue.Start(unowned.Take(count).Select(u => u.ID));
             Record(category, $"safe angel buy: {plan}, one at a time");
             return BuyNextSafeAngel(category, service, unowned, angels);
         }
@@ -283,28 +281,20 @@ namespace AC.Auto
         {
             if (pending.ContainsKey(category))
                 return false;
-            while (safeAngelQueue.Count > 0)
+            string? id = safeAngelQueue.Next(AutoPlugin.DryRun.Value,
+                x => unowned.FirstOrDefault(u => u.ID == x)?.UpgradeCost.Amount.ToDouble(), angels);
+            if (id == null)
             {
-                string id = safeAngelQueue.Peek();
-                UpgradeModel? model = unowned.FirstOrDefault(u => u.ID == id);
-                if (model == null)
-                {
-                    safeAngelQueue.Dequeue(); // already owned
-                    continue;
-                }
-                if (model.UpgradeCost.Amount.ToDouble() > angels * SafeAngel.Fraction)
-                {
-                    safeAngelQueue.Clear(); // the game would ask to confirm: stop, as the button would not buy it
-                    break;
-                }
-                safeAngelQueue.Dequeue();
-                Next[category] = $"buying safe angel upgrades, {safeAngelQueue.Count} left";
-                Record(category, $"buy {Name(id)} for {NumberFormat.Convert(model.UpgradeCost.Amount)} angels");
-                var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
-                return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
+                Next[category] = AutoPlugin.DryRun.Value && safeAngelQueue.Count > 0
+                    ? $"{safeAngelQueue.Count} left (paused: dry run)"
+                    : "done for this run";
+                return false;
             }
-            Next[category] = "done for this run";
-            return false;
+            UpgradeModel model = unowned.First(u => u.ID == id);
+            Next[category] = $"buying safe angel upgrades, {safeAngelQueue.Count} left";
+            Record(category, $"buy {Name(id)} for {NumberFormat.Convert(model.UpgradeCost.Amount)} angels");
+            var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
+            return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
         }
 
         private bool BuyBusiness(Category category)

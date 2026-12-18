@@ -220,6 +220,10 @@ log shows `safe angel buy: 1 for 10.000,00 angels, one at a time`, then `buy 005
 row reads "done for this run". 0057 (x3 all businesses, 10k) is the only list-order prefix within 1%: the next item, 0058, costs 100k. The
 table dump right after shows 0057 owned.
 
+Known limits (PR 15 review): the fallback checks each item against 1% of the angels at that moment, which
+falls after every buy, so it can stop a little earlier than the game's button (it never buys more). Turning on
+dry run mid-queue pauses it (`SafeAngelQueue`, tested).
+
 ## Risks
 
 | Risk | Handling |

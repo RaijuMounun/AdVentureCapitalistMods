@@ -35,3 +35,59 @@ public class OncePerRunTests
         Assert.False(once.Take("earth:2"));
     }
 }
+
+public class SafeAngelQueueTests
+{
+    private static SafeAngelQueue Queue(params string[] ids)
+    {
+        var q = new SafeAngelQueue();
+        q.Start(ids);
+        return q;
+    }
+
+    [Fact]
+    public void DryRun_BuysNothing_AndKeepsTheQueue()
+    {
+        var q = Queue("a");
+        Assert.Null(q.Next(dryRun: true, id => 10, angels: 10_000));
+        Assert.Equal(1, q.Count);
+        Assert.Equal("a", q.Next(dryRun: false, id => 10, angels: 10_000));
+    }
+
+    [Fact]
+    public void GivesInOrder_AndCounts()
+    {
+        var q = Queue("a", "b");
+        Assert.Equal("a", q.Next(false, id => 10, 10_000));
+        Assert.Equal(1, q.Count);
+        Assert.Equal("b", q.Next(false, id => 10, 10_000));
+        Assert.Null(q.Next(false, id => 10, 10_000));
+        Assert.Equal(0, q.Count);
+    }
+
+    [Fact]
+    public void SkipsOwned()
+    {
+        var q = Queue("a", "b");
+        Assert.Equal("b", q.Next(false, id => id == "a" ? (double?)null : 10, 10_000));
+    }
+
+    [Fact]
+    public void AboveOnePercent_StopsTheRun()
+    {
+        var q = Queue("a", "b");
+        Assert.Null(q.Next(false, id => id == "a" ? 101 : 1, 10_000));
+        Assert.Equal(0, q.Count);
+    }
+
+    [Fact]
+    public void ExactlyOnePercent_Buys() => Assert.Equal("a", Queue("a").Next(false, id => 100, 10_000));
+
+    [Fact]
+    public void Start_ReplacesTheOldQueue()
+    {
+        var q = Queue("a");
+        q.Start(new[] { "b" });
+        Assert.Equal("b", q.Next(false, id => 1, 10_000));
+    }
+}

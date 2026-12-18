@@ -36,3 +36,49 @@ namespace AC.Logic
         public bool Take(string runKey) => done.Add(runKey);
     }
 }
+
+namespace AC.Logic
+{
+    /// <summary>
+    /// Spec 005 phase 4a fallback: the safe angel upgrades of one run, bought one at a time when the game's buy-all is
+    /// locked. Each item must stay within 1% of the angels at that moment, the same threshold above which the game
+    /// asks to confirm an angel spend.
+    /// </summary>
+    public sealed class SafeAngelQueue
+    {
+        private readonly Queue<string> ids = new Queue<string>();
+
+        public int Count => ids.Count;
+
+        public void Start(IEnumerable<string> planned)
+        {
+            ids.Clear();
+            foreach (string id in planned)
+                ids.Enqueue(id);
+        }
+
+        /// <summary>
+        /// The next upgrade to buy, or null. Dry run buys nothing and keeps the queue. costOf gives null for an
+        /// upgrade already owned (skipped). An item above 1% of the angels ends the run's queue.
+        /// </summary>
+        public string? Next(bool dryRun, System.Func<string, double?> costOf, double angels)
+        {
+            if (dryRun)
+                return null;
+            while (ids.Count > 0)
+            {
+                string id = ids.Dequeue();
+                double? cost = costOf(id);
+                if (cost == null)
+                    continue;
+                if (!(cost <= angels * SafeAngel.Fraction))
+                {
+                    ids.Clear();
+                    return null;
+                }
+                return id;
+            }
+            return null;
+        }
+    }
+}
