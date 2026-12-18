@@ -15,7 +15,8 @@ After each step give Eren a short summary and get approval before the next one.
 
 1. Spec 003 (draft `docs/specs/003-early-automation.md`): AC.Auto. Approved 2026-12-18; done as AC.Auto 0.1.0; checked on Earth. AC.Auto 0.2.0 adds "Run on events" (checked on the
    "Mükemmel Macera" event).
-2. Small QoL spec: right-click on the buy-amount button (x1/x10/x100/Max) cycles backwards. Eren's idea, 2026-12-18.
+2. Spec 004 (draft `docs/specs/004-qol-buy-amount.md`): right-click on the buy-amount button steps back (AC.QoL).
+   Approved 2026-12-18.
 3. Mini game bots: play the game's mini games automatically (which mini games, and how they are scored, to be
    found first). Eren's idea, 2026-12-18. Its own spec.
 4. Later automation (Eren, 2026-12-18): a full idle loop that pushes itself: angel upgrades and managers, angel
