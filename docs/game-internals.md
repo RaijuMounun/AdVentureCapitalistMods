@@ -123,6 +123,13 @@ How saving works (decompiled, not traced at runtime):
   news x15 for $15.9 Qa, and the game shows news 225/250 (was 210/225): the milestone was reached.
 - Upgrade and manager ids are internal (`0017`, `discount`); display names are a later nicety.
 
+### AC.QoL 0.1.0 runtime check (2026-12-18)
+
+- Earth: right click went x1 → Max → Next → x100 → x10, and the business buttons followed ("x10 satın al").
+  A left click then went forward from there (x10 → x100 → Next). Right clicks next to or below the button did nothing.
+- Event "Mükemmel Macera": right click went x1 → Max → x10, and a left click went x10 → Max. x100 and Next are
+  locked there, and both directions skip them.
+
 ### AC.Auto 0.2.0 on an event (2026-12-18, "Mükemmel Macera")
 
 - Run on events off: status "paused: event planet", nothing bought. On: bought event businesses with the event's

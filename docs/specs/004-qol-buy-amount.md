@@ -1,6 +1,9 @@
 # Spec 004: Right-click the buy-amount button to go back (v0.1)
 
-Status: approved 2026-12-18.
+Status: approved 2026-12-18; done as AC.QoL 0.1.0; criteria 1-6 checked in game
+2026-12-18 (see `docs/game-internals.md`, "AC.QoL 0.1.0 runtime check").
+
+`ModMenu.PointerOverMenu` becomes public (read-only) so AC.QoL can use it.
 
 ## Goal
 
@@ -35,6 +38,11 @@ The game plays a click sound on left click. AC.QoL does not play it in v0.1; it 
 4. Left click behaves exactly as before.
 5. A right click anywhere else does nothing new.
 6. It still works after switching planet or entering an event.
+
+## Known limits (PR 11 review, accepted)
+
+- The service is the one the game initialised last (one per planet, initialised on planet load). This was right on Earth and on the event.
+- No occlusion check: a right click on the button while a popup covers it still steps back. This is harmless.
 
 ## Risks
 
