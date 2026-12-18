@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+# Local RE tools and decompiled game code, per machine
+tools/
+GamePath.props.user
+dist/
+# Never commit game saves or dumps
+*.sav
+dump-*.json
