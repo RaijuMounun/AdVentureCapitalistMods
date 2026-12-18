@@ -13,7 +13,7 @@ After each step give Eren a short summary and get approval before the next one.
 
 ## Next
 
-1. Spec 003: early automation.
+1. Spec 003 (draft `docs/specs/003-early-automation.md`): AC.Auto. Waiting for Eren's approval.
 2. Small QoL spec: right-click on the buy-amount button (x1/x10/x100/Max) cycles backwards. Eren's idea, 2026-12-18.
 3. Mini game bots: play the game's mini games automatically (which mini games, and how they are scored, to be
    found first). Eren's idea, 2026-12-18. Its own spec.
