@@ -47,6 +47,7 @@ namespace AC.Logic
         /// <summary>The run at the moment of the decision.</summary>
         public sealed class Run
         {
+            private readonly double earnedSoFar;
             private readonly double runEarnings;
 
             /// <param name="angels">Angels on hand, A.</param>
@@ -55,7 +56,9 @@ namespace AC.Logic
             /// <param name="bonus">Bonus per angel, b.</param>
             /// <param name="rate">The planet's angel rate.</param>
             /// <param name="maxFraction">At most this share of A is spent in one plan.</param>
-            public Run(double angels, double lifetimeBefore, double expectedRatio, double bonus, double rate, double maxFraction)
+            /// <param name="earnedThisRun">Cash already earned this run: an upgrade bought now multiplies only the rest.</param>
+            public Run(double angels, double lifetimeBefore, double expectedRatio, double bonus, double rate, double maxFraction,
+                double earnedThisRun = 0)
             {
                 Angels = angels;
                 LifetimeBefore = lifetimeBefore;
@@ -63,7 +66,8 @@ namespace AC.Logic
                 Rate = rate;
                 MaxSpend = angels * maxFraction;
                 Pending = expectedRatio * angels;
-                runEarnings = CashFor(Lifetime(lifetimeBefore, rate) + Pending, rate) - lifetimeBefore;
+                earnedSoFar = Math.Max(earnedThisRun, 0);
+                runEarnings = Math.Max(CashFor(Lifetime(lifetimeBefore, rate) + Pending, rate) - lifetimeBefore - earnedSoFar, 0);
             }
 
             public double Angels { get; }
@@ -80,16 +84,9 @@ namespace AC.Logic
             public double EndAngels(double spent, double multiplier, double deltaBonus)
             {
                 double k = multiplier * (1 + (Angels - spent) * (Bonus + deltaBonus)) / (1 + Angels * Bonus);
-                return Angels - spent + Lifetime(LifetimeBefore + k * runEarnings, Rate) - Lifetime(LifetimeBefore, Rate);
+                return Angels - spent + Lifetime(LifetimeBefore + earnedSoFar + k * runEarnings, Rate) - Lifetime(LifetimeBefore, Rate);
             }
         }
-
-        /// <summary>
-        /// The plan assumes the whole run is still ahead, so it is made only while the pending angels are at most
-        /// 10% of the expected pending angels.
-        /// </summary>
-        public static bool EarlyEnough(double pendingNow, double expectedPending)
-            => expectedPending > 0 && pendingNow <= expectedPending * 0.1;
 
         /// <summary>Lifetime angels for lifetime cash, without the game's floor (BasePrestigeService).</summary>
         public static double Lifetime(double cash, double rate) => rate * Math.Sqrt(9 * Math.Max(cash, 0) / 1e11) / 2;

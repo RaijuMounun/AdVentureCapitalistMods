@@ -342,6 +342,28 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
   off, pausing on an event, or turning AC.Auto off clears the run directly.
 - **Auto reset on events**: Eren wants it there too. The toggle is now in the menu ("Auto reset on events too").
 
+## Faster safe buy, and angel managers (AC.Auto 0.8.0, Eren 2026-12-19)
+
+- With 1e31 angels, 1% covers dozens of angel upgrades. The fallback bought them one at a time through the
+  async `AttemptUpgradePurchase`, four times a second, so a run of 10-15 s ended before it was done. It now buys
+  the whole list in one call through `GameHooks.BuyWithAngels` (the game's quick-buy path), each item still
+  checked against 1% of the angels at that moment (`SafeAngelQueue`).
+- **Angel managers** (`manager.generator.<planet>.<business>.angel.discount`, paid in angels): the same rule,
+  once per run, cheapest first, the prefix within 1% of the angels (`SafeAngel.Plan`), through
+  `ManagerService.AttemptManagerPurchase`. Each is checked against 1% of the live angels first, so the game's
+  "spend angels?" popup never opens.
+- Upgrades and managers each have their own 1% (so up to about 2% of the angels per run), and each single
+  purchase stays under the game's confirmation threshold (PR 19 review). A manager whose purchase does not
+  complete at once is tracked, and the rest of that run's managers wait for the next run.
+- **Smart spend decides mid-run too.** Runs got so fast that pending passed 10% of the expected within the first
+  quarter second, so "decide only while pending ≤ 10%" never let it decide. `AngelSpend.Run` now takes the cash
+  already earned this run: an upgrade multiplies only the rest of the run (`L(T + E₀ + k·E_rest)`), so the plan is
+  right at any point, and the 10% guard is gone.
+- The safe buy, the angel managers and the smart spend each write a summary line to `LogOutput.log`.
+- Checked in game (2026-12-19, Earth, around 1e78 angels): every run buys 108-114 angel upgrades and 12 angel
+  managers at once right after the reset, then smart spend decides ("nothing pays this run": everything worth it
+  was already inside the safe 1%). Auto reset keeps going every 17-26 s.
+
 ## Risks
 
 | Risk | Handling |
