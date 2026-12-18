@@ -11,6 +11,7 @@ using HyperDrive.StorePurchasing;
 using IdleEngine.Upgrades;
 using Scaffold.Generators;
 using Scaffold.Managers;
+using Scaffold.Prestige;
 using Scaffold.Upgrades;
 using Scaffold.Utilities;
 using UnityEngine;
@@ -50,7 +51,6 @@ namespace AC.Auto
         private string? smartDoneRun;
         private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
-        private string? safeAngelRun;
 
         /// <summary>An async manager or upgrade purchase; each category has its own, so they never block each other.</summary>
         private sealed class Pending
@@ -360,12 +360,15 @@ namespace AC.Auto
                 .ToList();
 
             CheckPending(category);
-            if (safeAngelRun == runKey)
-                return BuyNextSafeAngel(category, service, unowned, angels);
+            var managers = GameHooks.Managers.AvailableExchangeModels
+                .Where(m => m.Cost.ID == angelId)
+                .OrderBy(m => m.Cost.Amount.ToDouble())
+                .ToList();
 
             var (count, cost) = SafeAngel.Plan(unowned.Select(u => u.UpgradeCost.Amount.ToDouble()).ToList(), angels);
-            string plan = $"{count} for {NumberFormat.Convert(cost)} angels";
-            if (count == 0)
+            var (managerCount, managerCost) = SafeAngel.Plan(managers.Select(m => m.Cost.Amount.ToDouble()).ToList(), angels);
+            string plan = $"{count} upgrades for {NumberFormat.Convert(cost)} angels, {managerCount} angel managers for {NumberFormat.Convert(managerCost)}";
+            if (count == 0 && managerCount == 0)
             {
                 Next[category] = "nothing within 1% of angels";
                 safeDecidedRun = runKey;
@@ -380,17 +383,61 @@ namespace AC.Auto
             if (!safeAngelPress.Take(runKey))
                 return false;
             safeDecidedRun = runKey;
-            if (service.QuickBuyUnlocked.Value)
+            if (count > 0 && service.QuickBuyUnlocked.Value)
             {
                 int before = service.OwnedUpgrades.Count;
                 service.QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angelId);
                 Record(category, $"buy {service.OwnedUpgrades.Count - before} angel upgrades (game's safe buy) for {NumberFormat.Convert(cost)} angels");
-                return false;
             }
-            safeAngelRun = runKey;
-            safeAngelQueue.Start(unowned.Take(count).Select(u => u.ID));
-            Record(category, $"safe angel buy: {plan}, one at a time");
-            return BuyNextSafeAngel(category, service, unowned, angels);
+            else if (count > 0)
+            {
+                // The game's buy-all is locked: the same list, all in this call, the way the game's quick buy does it
+                // (Remove + OnPurchaseSuccess). Each item stays within 1% of the angels at that moment. One at a time
+                // through the async purchase was far too slow with many items (Eren, 2026-12-19).
+                safeAngelQueue.Start(unowned.Take(count).Select(u => u.ID));
+                int bought = 0;
+                string? id;
+                while ((id = safeAngelQueue.Next(false,
+                           x => service.OwnedUpgrades.Contains(x) ? null : unowned.FirstOrDefault(u => u.ID == x)?.UpgradeCost.Amount.ToDouble(),
+                           prestige.GetCurrentPrestigeCurrency().ToDouble())) != null)
+                {
+                    if (!GameHooks.BuyWithAngels(service, unowned.First(u => u.ID == id)))
+                        break;
+                    bought++;
+                }
+                safeAngelQueue.Start(Array.Empty<string>());
+                Record(category, $"buy {bought} angel upgrades (safe, 1%) for {NumberFormat.Convert(cost)} angels");
+            }
+            if (managerCount > 0)
+                BuySafeAngelManagers(category, managers.Take(managerCount).ToList(), prestige);
+            Next[category] = "done for this run";
+            return false;
+        }
+
+        /// <summary>
+        /// The angel managers within 1% of the angels, cheapest first (Eren, 2026-12-19). AttemptManagerPurchase asks
+        /// to confirm above 1% of the angels at that moment, so each is checked against the live count first.
+        /// </summary>
+        private void BuySafeAngelManagers(Category category, List<ManagerExchangeModel> plan, BasePrestigeService prestige)
+        {
+            int bought = 0;
+            foreach (var model in plan)
+            {
+                if (model.Cost.Amount.ToDouble() > prestige.GetCurrentPrestigeCurrency().ToDouble() * SafeAngel.Fraction)
+                    break;
+                var task = GameHooks.Managers.AttemptManagerPurchase(model, new List<IPurchaseContext>());
+                if (!task.IsCompleted)
+                {
+                    Track(category, model.ID, task, () => task.Result.Status == TaskResultStatus.Success);
+                    break;
+                }
+                if (task.Result.Status != TaskResultStatus.Success)
+                    break;
+                bought++;
+                Record(category, $"buy {Name(model.ID)} for {NumberFormat.Convert(model.Cost.Amount)} angels");
+            }
+            if (bought > 0)
+                Record(category, $"bought {bought} angel managers (safe, 1%)");
         }
 
         /// <summary>
@@ -487,26 +534,6 @@ namespace AC.Auto
             => !double.IsInfinity(angels) && !double.IsNaN(angels) && angels > 0
                && !double.IsInfinity(lifetimeBefore) && !double.IsNaN(lifetimeBefore)
                && !double.IsInfinity(bonus) && !double.IsNaN(bonus) && rate > 0 && !double.IsInfinity(rate);
-
-        private bool BuyNextSafeAngel(Category category, UpgradeService service, List<UpgradeModel> unowned, double angels)
-        {
-            if (pending.ContainsKey(category))
-                return false;
-            string? id = safeAngelQueue.Next(AutoPlugin.DryRun.Value,
-                x => unowned.FirstOrDefault(u => u.ID == x)?.UpgradeCost.Amount.ToDouble(), angels);
-            if (id == null)
-            {
-                Next[category] = AutoPlugin.DryRun.Value && safeAngelQueue.Count > 0
-                    ? $"{safeAngelQueue.Count} left (paused: dry run)"
-                    : "done for this run";
-                return false;
-            }
-            UpgradeModel model = unowned.First(u => u.ID == id);
-            Next[category] = $"buying safe angel upgrades, {safeAngelQueue.Count} left";
-            Record(category, $"buy {Name(id)} for {NumberFormat.Convert(model.UpgradeCost.Amount)} angels");
-            var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
-            return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
-        }
 
         private bool BuyBusiness(Category category)
         {

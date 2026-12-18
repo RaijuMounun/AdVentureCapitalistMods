@@ -342,6 +342,17 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
   off, pausing on an event, or turning AC.Auto off clears the run directly.
 - **Auto reset on events**: Eren wants it there too. The toggle is now in the menu ("Auto reset on events too").
 
+## Faster safe buy, and angel managers (AC.Auto 0.8.0, Eren 2026-12-19)
+
+- With 1e31 angels, 1% covers dozens of angel upgrades. The fallback bought them one at a time through the
+  async `AttemptUpgradePurchase`, four times a second, so a run of 10-15 s ended before it was done. It now buys
+  the whole list in one call through `GameHooks.BuyWithAngels` (the game's quick-buy path), each item still
+  checked against 1% of the angels at that moment (`SafeAngelQueue`).
+- **Angel managers** (`manager.generator.<planet>.<business>.angel.discount`, paid in angels): the same rule,
+  once per run, cheapest first, the prefix within 1% of the angels (`SafeAngel.Plan`), through
+  `ManagerService.AttemptManagerPurchase`. Each is checked against 1% of the live angels first, so the game's
+  "spend angels?" popup never opens.
+
 ## Risks
 
 | Risk | Handling |
