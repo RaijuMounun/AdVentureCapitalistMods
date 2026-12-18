@@ -1,3 +1,5 @@
+using Scaffold.Goals;
+using HyperDrive.GrantRewards;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -73,6 +75,34 @@ namespace AC.Auto
         internal static int TimesPrestiged(BasePrestigeService prestige) => TimesPrestigedField(prestige).Value;
         internal static GeneratorService Generators => Field<GeneratorService>("generatorService");
         internal static ManagerService Managers => Field<ManagerService>("managerService");
+
+        internal static BaseGoalService? PlanetGoals { get; set; }
+        internal static BaseGoalService? EventGoals { get; set; }
+
+        /// <summary>The goal service the game shows: the event one on an event planet (InitUIActivity's rule).</summary>
+        internal static BaseGoalService? Goals(bool isEvent) => isEvent ? EventGoals : PlanetGoals;
+
+        private static readonly MethodInfo OnGoalClaimedMethod = AccessTools.Method(typeof(BaseGoalService), "OnGoalClaimed");
+
+        private static readonly AccessTools.FieldRef<ManagerService, IGrantRewardService> GrantRewardField =
+            AccessTools.FieldRefAccess<ManagerService, IGrantRewardService>("grantRewardService");
+
+        /// <summary>
+        /// Spec 006: what the goal popup's claim button does. OnGoalClaimed (virtual: the event service's override
+        /// scales the points), then, only if the goal became Claimed, its item reward the way
+        /// InitUIActivity.GrantGoalPopupReward grants it, without the animation. True if claimed.
+        /// </summary>
+        internal static bool ClaimGoal(BaseGoalService service, GoalModel goal)
+        {
+            if (goal.Status != GoalStatus.Completed)
+                return false;
+            OnGoalClaimedMethod.Invoke(service, new object[] { goal });
+            if (goal.Status != GoalStatus.Claimed)
+                return false;
+            if (!string.IsNullOrEmpty(goal.Definition.RewardInventoryID))
+                GrantRewardField(Managers).GrantRewards(new List<RewardData> { new RewardData(goal.Definition.RewardInventoryID, (double)goal.Definition.RewardAmount) });
+            return true;
+        }
         internal static InventoryItemModel Cash => Field<InventoryItemModel>("primaryCurrencyModel");
         private static ModifierService Modifiers => Field<ModifierService>("modifierService");
         private static UnlockService Unlocks => Field<UnlockService>("unlockService");
@@ -126,6 +156,20 @@ namespace AC.Auto
         {
             GameHooks.Activity = __instance;
             AutoPlugin.Log.LogInfo("Captured generator UI");
+        }
+    }
+
+    [HarmonyPatch(typeof(BaseGoalService), nameof(BaseGoalService.Init))]
+    internal static class CaptureGoalService
+    {
+        // Two instances: GoalService (planets) and LtdGoalService (events).
+        private static void Postfix(BaseGoalService __instance)
+        {
+            if (__instance is LtdGoalService)
+                GameHooks.EventGoals = __instance;
+            else
+                GameHooks.PlanetGoals = __instance;
+            AutoPlugin.Log.LogInfo($"Captured {__instance.GetType().Name}");
         }
     }
 
