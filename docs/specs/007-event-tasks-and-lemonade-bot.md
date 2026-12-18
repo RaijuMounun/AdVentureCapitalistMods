@@ -18,6 +18,12 @@ points there by doing goals: the event's "Hedefler" screen is a different system
   `Progress >= Goal` and not `IsFailed` (a failed golden task is left alone; the game's own cleanup removes it).
   The service is captured with a Harmony postfix on `TaskBasedEventService.Init`.
 - Pure part in AC.Logic: which task to claim (`TaskClaims.Pick`), red tests first, Stryker 100%.
+- PR 21 review: the captured service is tied to the planet active when it was created
+  (`TaskClaims.ServiceIsCurrent`), so a stale one from another event is never used; event tasks are claimed even
+  when the goal service is missing.
+- Checked in game (2026-12-19, AC.Auto 0.10.0, "Mükemmel Macera"): the service is captured for `ftue`; within two
+  minutes it claimed `219_CashEarn` (+115), `223_CashHave` (+2000) and `208_CashUpgradeHave` (+115), and the
+  event's task screen drew new tasks. "Refresh tasks" is never pressed.
 - Not included: the milestone rewards along the score track (`ClaimTaskMilestoneReward`). Eren says those are
   all claimed for this event; a later step if wanted.
 
