@@ -94,7 +94,7 @@ namespace AC.Core
         }
 
         /// <summary>True while the menu is open and the mouse is over it. Read by <see cref="BlockClicksUnderMenu"/>.</summary>
-        internal static bool PointerOverMenu { get; private set; }
+        public static bool PointerOverMenu { get; private set; }
 
         private static void UpdatePointerState()
         {

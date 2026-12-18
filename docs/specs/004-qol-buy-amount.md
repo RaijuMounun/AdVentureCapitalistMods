@@ -1,6 +1,8 @@
 # Spec 004: Right-click the buy-amount button to go back (v0.1)
 
-Status: approved 2026-12-18.
+Status: approved 2026-12-18; implemented as AC.QoL 0.1.0, in-game check pending.
+
+`ModMenu.PointerOverMenu` becomes public (read-only) so AC.QoL can use it.
 
 ## Goal
 
