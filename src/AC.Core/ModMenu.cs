@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace AC.Core
 {
@@ -15,7 +14,6 @@ namespace AC.Core
         private static readonly HashSet<string> LoggedErrors = new HashSet<string>();
         private static int selected;
         private static Vector2 scroll;
-        private static EventSystem? blockedEventSystem;
 
         internal static bool Visible { get; set; }
         internal static Rect WindowRect = new Rect(40, 40, 560, 480);
@@ -31,12 +29,12 @@ namespace AC.Core
         {
             if (!Visible)
             {
-                UnblockGameInput();
+                PointerOverMenu = false;
                 return;
             }
 
             WindowRect = GUI.Window(WindowId, WindowRect, DrawWindow, "AdCap Mods (F8)", WindowStyle());
-            UpdateInputBlock();
+            UpdatePointerState();
         }
 
         private static GUIStyle? windowStyle;
@@ -92,35 +90,12 @@ namespace AC.Core
             GUI.DragWindow(new Rect(0, 0, WindowRect.width, TitleBarHeight));
         }
 
-        /// <summary>
-        /// IMGUI does not stop uGUI from receiving the same click. While the pointer is over the window, the game's
-        /// EventSystem is disabled so clicks do not buy or tap anything below.
-        /// </summary>
-        private static void UpdateInputBlock()
-        {
-            bool over = WindowRect.Contains(Event.current.mousePosition);
-            if (over && blockedEventSystem == null)
-            {
-                var current = EventSystem.current;
-                if (current != null && current.enabled)
-                {
-                    current.enabled = false;
-                    blockedEventSystem = current;
-                }
-            }
-            else if (!over)
-            {
-                UnblockGameInput();
-            }
-        }
+        /// <summary>True while the menu is open and the mouse is over it. Read by <see cref="BlockClicksUnderMenu"/>.</summary>
+        internal static bool PointerOverMenu { get; private set; }
 
-        private static void UnblockGameInput()
+        private static void UpdatePointerState()
         {
-            if (blockedEventSystem != null)
-            {
-                blockedEventSystem.enabled = true;
-                blockedEventSystem = null;
-            }
+            PointerOverMenu = Visible && WindowRect.Contains(Event.current.mousePosition);
         }
     }
 }

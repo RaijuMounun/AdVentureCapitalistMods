@@ -80,6 +80,20 @@ How saving works (decompiled, not traced at runtime):
 - `shared.data` holds `RegisteredPlayfabIDs` (account id), redacted in dumps.
 - IMGUI keys (`Event.current` KeyDown) work; the legacy `Input` question no longer matters for AC.Core.
 
+### Exit crash with BepInEx (2026-12-18)
+
+- Every exit with BepInEx 5.4.23.6 loaded ends in a native crash inside `UnityPlayer.dll`, after Unity's own
+  shutdown (`Input System module state changed to: Shutdown` is logged first). Crash reports:
+  `%LOCALAPPDATA%\Temp\Hyper Hippo Productions Ltd_\AdCap!\Crashes\`.
+- A/B on 2026-12-18 (normal window close each time): AC.Core + UnityExplorer: crash. UnityExplorer only: crash.
+  BepInEx only: crash (2 of 2). BepInEx disabled (`doorstop_config.ini` `enabled = false`): clean exit (2 of 2).
+  Not fixed by `UnityLogListening = false` or `HideManagerGameObject = true`. So BepInEx itself, not our mods.
+- **The local save is written before the crash:** `TimerStampSaveKey.SaveTime` 18:28:40 local, crash 18:28:41.
+  Progress survived crashed exits in Eren's test too. Treated as cosmetic until shown otherwise.
+- Clicks reach game buttons through `InputSystemUIInputModule` (stack trace in the crash log), and UnityExplorer's
+  UniverseLib keeps the `EventSystem` enabled, so AC.Core blocks clicks by clearing `EventSystem.RaycastAll`
+  results while the pointer is over the menu.
+
 ### Progress rollback seen on 2026-12-18 (cause not known)
 
 - 15:21: dump shows 250 lemon stands, cash 4.16e9; its save timestamp (`TimerStampSaveKey.SaveTime`) is
@@ -87,8 +101,8 @@ How saving works (decompiled, not traced at runtime):
   scale showed `100.0` at that moment.
 - The game was then closed with a normal window close and relaunched (15:26). After the relaunch: 30 lemon
   stands, cash 6.3e4, tutorial popups again. No save or load error in `Player.log` / `Player-prev.log`.
-- Likely related to `Time.timeScale` 100 pushing `TimerService.UtcNow` ahead of real time (see Time below),
-  but not proven. Spec 002 (speed) must explain and avoid this before it ships.
+- Eren confirmed he set UnityExplorer's time scale to 100. That exit also crashed (see above), but crashed exits
+  keep the local save, so the time-scale drift is the main suspect. Not proven. Spec 002 (speed) must explain and avoid this before it ships.
 
 - `Scaffold.Times.HotTickObservable` emits `Time.deltaTime * 1e7` ticks every frame (`Observable.EveryUpdate`).
   `TimerService.StartClock` feeds every game timer (`STATE`, `GLOBAL`, `GENERATOR`, `GOLDEN_TASKS`) and
