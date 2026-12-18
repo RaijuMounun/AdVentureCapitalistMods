@@ -59,3 +59,10 @@ are done, so points and rewards never wait for Eren.
 
 On the event: finish a goal, turn the row on, see the goal vanish, the points rise, and the reward item count
 rise by `RewardAmount`. Then the same on Earth.
+
+Checked in game (2026-12-19, AC.Auto 0.9.0):
+- Earth: 45 goals claimed in the first two minutes (`earth_goal_00NN_00`, +1 point each, none with an item), no
+  errors. Rank went 3 → 4. Left open: "collect free tokens", "play mini games" and "buy a Profit Juicer chest";
+  the last one costs gold, so it stays manual.
+- Event ("Mükemmel Macera"): `LtdGoalService` is captured on entering the event, and the row reads "nothing to
+  claim (0 in progress)", matching the event's 12/12 goals. A claim on an event is still unseen.
