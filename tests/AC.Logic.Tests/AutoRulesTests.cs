@@ -137,5 +137,6 @@ public class EventGateTests
 {
     [Fact] public void Planet_Runs() => Assert.True(AutoRules.AllowedHere(isEvent: false, runOnEvents: false));
     [Fact] public void Event_PausedByDefault() => Assert.False(AutoRules.AllowedHere(isEvent: true, runOnEvents: false));
+    [Fact] public void Planet_RunsWithSettingOn() => Assert.True(AutoRules.AllowedHere(isEvent: false, runOnEvents: true));
     [Fact] public void Event_RunsWhenAllowed() => Assert.True(AutoRules.AllowedHere(isEvent: true, runOnEvents: true));
 }

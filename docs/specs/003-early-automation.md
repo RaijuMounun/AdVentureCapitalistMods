@@ -63,7 +63,8 @@ Alternatives to rule 4, if Eren prefers one:
 ## Events (v0.2, Eren 2026-12-18)
 
 AC.Auto works on the open planet with that planet's own cash. On an event planet
-(`BalanceSwitchService.IsActiveBalanceAnEvent()`) it pauses unless **Run on events** is on (default off). On an
+(`BalanceSwitchService.IsActiveBalanceAnEvent()`, true for every limited-time event, PvP or not; Earth, Moon
+and Mars have no LTE id) it pauses unless **Run on events** is on (default off). On an
 event it spends the event's run cash only, the same way as on Earth; event tokens and rewards are never touched.
 The setting may be removed once events are known to work.
 
@@ -71,13 +72,14 @@ The setting may be removed once events are known to work.
 
 | Control | Default |
 |---|---|
+| Run on events | Off: paused on event planets (v0.2) |
 | Dry run | **On**: it decides and shows what it would do, but buys nothing |
 | Run businesses / Buy managers / Buy upgrades / Buy businesses | Each off |
 | Spend at most N% of cash | 100 |
 | Next planned action per category, with its cost | Label |
 | Last 20 actions (time, what, cost), marked "would" in dry run | List |
 
-Config file `eren.adcap.auto.cfg` stores the toggles above, `SpendPercent`, and `ToggleKey`. `ToggleKey` defaults to `F11` and turns all of AC.Auto on and off.
+Config file `eren.adcap.auto.cfg` stores the toggles above, `SpendPercent`, `RunOnEvents` (v0.2), and `ToggleKey`. `ToggleKey` defaults to `F11` and turns all of AC.Auto on and off.
 
 ## AC.Logic (tested, under the mutation gate)
 
