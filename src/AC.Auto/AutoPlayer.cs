@@ -8,6 +8,7 @@ using AC.Logic;
 using HyperDrive.BigMath;
 using HyperDrive.Common.Tasks;
 using HyperDrive.StorePurchasing;
+using IdleEngine.TaskBasedEvents;
 using IdleEngine.Upgrades;
 using Scaffold.Generators;
 using Scaffold.Goals;
@@ -133,8 +134,9 @@ namespace AC.Auto
             var service = GameHooks.Goals(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false);
             if (service == null || GameHooks.Managers == null)
             {
+                // Event tasks do not need the goal service (PR 21 review).
                 Next[category] = "waiting for the goals";
-                return false;
+                return ClaimEventTask(category);
             }
             var models = service.ActiveGoals.ToList();
             var goals = models.Select(g => new GoalClaims.Goal(g.ID, g.Status == GoalStatus.Completed,
@@ -142,7 +144,7 @@ namespace AC.Auto
             Next[category] = GoalClaims.Status(goals);
             string? id = GoalClaims.Pick(goals);
             if (id == null)
-                return false;
+                return ClaimEventTask(category);
             var goal = models.First(g => g.ID == id);
             string what = $"claim goal {id} (+{goal.RewardPoints} points"
                 + (string.IsNullOrEmpty(goal.Definition.RewardInventoryID) ? ")" : $", {goal.Definition.RewardAmount} {Name(goal.Definition.RewardInventoryID)})");
@@ -155,6 +157,42 @@ namespace AC.Auto
             }
             if (!GameHooks.ClaimGoal(service, goal))
                 return false;
+            Record(category, what);
+            AutoPlugin.Log.LogInfo($"AC.Auto {what}");
+            return true;
+        }
+
+        /// <summary>
+        /// Spec 007 part A: the event's own tasks (the event "Hedefler" screen), through the claim button's
+        /// TaskBasedEventService.ClaimTask. Only on an event planet, after the goals, one per tick.
+        /// </summary>
+        private bool ClaimEventTask(Category category)
+        {
+            var service = GameHooks.EventTasks;
+            if (!(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false) || service == null)
+                return false;
+            if (!TaskClaims.ServiceIsCurrent(GameHooks.EventTasksPlanet, GameServices.Balance?.ActivePlanetName))
+            {
+                Next[category] += "; event tasks: waiting for this event's task list";
+                return false;
+            }
+            var models = service.GetAllActiveTasks().ToList();
+            // The game's own test in ClaimTask: Progress + 0.001 >= Goal.
+            var tasks = models.Select(t => new TaskClaims.Task(t.ID, !(t.Progress.Value + new BigDouble(0.001) < t.Goal), t.IsFailed.Value)).ToList();
+            Next[category] += "; " + TaskClaims.Status(tasks);
+            string? id = TaskClaims.Pick(tasks);
+            if (id == null)
+                return false;
+            var task = models.First(t => t.ID == id);
+            string what = $"claim event task {id} (+{task.RewardPoints} points)";
+            if (AutoPlugin.DryRun.Value)
+            {
+                if (goalLoggedFor != id)
+                    Record(category, what);
+                goalLoggedFor = id;
+                return false;
+            }
+            service.ClaimTask(task);
             Record(category, what);
             AutoPlugin.Log.LogInfo($"AC.Auto {what}");
             return true;
