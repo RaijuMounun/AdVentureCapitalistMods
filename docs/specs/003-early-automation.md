@@ -1,6 +1,6 @@
 # Spec 003: Early automation (v0.1)
 
-Status: draft, waiting for Eren's approval.
+Status: approved 2026-12-18 with the "cheapest next milestone" rule.
 
 ## Goal
 
