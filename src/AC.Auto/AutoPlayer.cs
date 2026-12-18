@@ -90,6 +90,7 @@ namespace AC.Auto
             }
             if (!GameHooks.Ready || !GameServices.IsReady)
             {
+                lastRunKey = null;
                 Status = "waiting for the game";
                 return;
             }
