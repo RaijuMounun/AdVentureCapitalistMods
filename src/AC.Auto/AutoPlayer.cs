@@ -26,7 +26,7 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
@@ -39,6 +39,10 @@ namespace AC.Auto
         private readonly OncePerRun safeAngelPress = new OncePerRun();
         private readonly OncePerRun smartAngelSpend = new OncePerRun();
         private string? safeDecidedRun;
+        private ResetTimer? resetTimer;
+        private string? resetLoggedFor;
+        private string resetTimerSettings = "";
+        private readonly Dictionary<string, double> runStart = new Dictionary<string, double>();
         private string? smartDoneRun;
         private string smartDoneStatus = "";
         private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
@@ -101,6 +105,76 @@ namespace AC.Auto
             Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
             Step(Category.AngelSpend, AutoPlugin.SpendAngelsSmart.Value, SpendAngels, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
+            Step(Category.Reset, AutoPlugin.AutoReset.Value && AutoRules.AllowedHere(isEvent, AutoPlugin.AutoResetOnEvents.Value),
+                ResetAtPeak, frame, clock, dryRun);
+        }
+
+        /// <summary>
+        /// Spec 005 phase 5: reset when R(t), the growth rate of ln(multiplier), has passed its peak (ResetTimer). The
+        /// run starts at the reset seen while the game runs; after a launch, at the first tick (R then reads high and
+        /// falls, so a run already past its peak resets soon). Plain claim only: the prestige service's own
+        /// PrestigeAndReset(pending, adBoosted: false), the call the game's "Sıfırla ve Al" button makes.
+        /// </summary>
+        private bool ResetAtPeak(Category category)
+        {
+            var prestige = GameServices.Prestige;
+            if (prestige == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
+            if (!runStart.TryGetValue(runKey, out double start))
+                runStart[runKey] = start = now;
+            double runSeconds = now - start;
+            double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
+            BigDouble pendingBig = GameHooks.PendingAngels(prestige);
+            double pending = pendingBig.ToDouble();
+            double rate = AngelMath.ResetGrowthRate(angels, pending, prestige.CurrentPerPrestigePointBonus.ToDouble(), runSeconds);
+
+            string settings = $"{AutoPlugin.ResetMinRunSeconds.Value}|{AutoPlugin.ResetMinPendingRatio.Value}|{AutoPlugin.ResetDropPercent.Value}|{AutoPlugin.ResetWindowSeconds.Value}";
+            if (resetTimer == null || settings != resetTimerSettings)
+            {
+                resetTimer = new ResetTimer(AutoPlugin.ResetMinRunSeconds.Value, AutoPlugin.ResetMinPendingRatio.Value,
+                    AutoPlugin.ResetDropPercent.Value / 100, AutoPlugin.ResetWindowSeconds.Value);
+                resetTimerSettings = settings;
+            }
+            bool due = resetTimer.Observe(runKey, runSeconds, rate, pending, angels);
+            string peak = double.IsNaN(resetTimer.PeakRate)
+                ? "no R yet"
+                : $"R {rate * 3600:0.#} ln/h, peak {resetTimer.PeakRate * 3600:0.#} at {resetTimer.PeakSecond:0}s";
+            Next[category] = $"run {runSeconds:0}s, {peak}";
+            if (!due)
+                return false;
+            string what = $"reset now: +{NumberFormat.Convert(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago";
+            if (AutoPlugin.DryRun.Value)
+            {
+                Record(category, what);
+                return false;
+            }
+            if (AutoPlugin.ResetDryRun.Value)
+            {
+                // Record adds "would " only in the global dry run; once per run, as the condition stays true.
+                if (resetLoggedFor != runKey)
+                    Record(category, "would " + what);
+                resetLoggedFor = runKey;
+                return false;
+            }
+            if (prestige.PrestigeInProgress)
+                return false;
+            Record(category, what);
+            AutoPlugin.Log.LogInfo("AC.Auto " + what + $" (run {runSeconds:0}s on {runKey})");
+            prestige.PrestigeInProgress = true;
+            try
+            {
+                prestige.PrestigeAndReset(pendingBig, adBoosted: false);
+            }
+            finally
+            {
+                prestige.PrestigeInProgress = false;
+            }
+            return false;
         }
 
         internal bool IsBroken(Category c) => broken.Contains(c);

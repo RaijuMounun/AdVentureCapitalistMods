@@ -291,6 +291,26 @@ Checked in game (2026-12-18, Earth reset from 2.135M to 399.08M angels, b = 0.04
 - Known limit: in dry run with the safe buy on, this row waits for the safe buy, which only decides live. Turn
   the safe buy off to preview this plan.
 
+## Phase 5: auto reset at the R(t) peak (AC.Auto 0.7.0)
+
+Eren (2026-12-18): it may reset unattended once its dry run looks right.
+
+- `ResetTimer` (AC.Logic, tested): tracks the highest R(t) of the run. A reset is due when R has stayed at
+  least `DropPercent` (2%) under that peak, the peak was at least `WindowSeconds` (5 s) ago, the run is at
+  least `MinRunSeconds` (10 s) old, and the pending angels are at least `MinPendingRatio` (0.5) × the angels on
+  hand (and more than 0). The window and run time are real seconds, so AC.Speed changes nothing.
+- The run starts at a reset seen while the game runs. After a launch it starts at the first tick, so R reads
+  high and falls: a run already past its peak resets soon after launch, which is what the rule wants anyway.
+- The reset is the prestige service's own `PrestigeAndReset(pending, adBoosted: false)`, the call behind
+  "Sıfırla ve Al", guarded and wrapped by `PrestigeInProgress` like the game's UI. No ads, no boost tokens, no
+  gold, and none of the reset popups open.
+- Toggles: `AutoReset` (off), `ResetDryRun` (on: purchases stay live, the row logs "would reset now: +P
+  angels, R peaked X s ago" once per run), `AutoResetOnEvents` (off: events stay manual, as this section
+  originally said).
+- The row shows the run time, R now, and the peak with its second.
+- Done when: in reset dry run, "would reset" appears near the R peak on Earth; live, AC.Auto resets there, the
+  angels rise by the pending amount, and the next run starts on its own (safe buy, smart spend, ramp).
+
 ## Risks
 
 | Risk | Handling |
