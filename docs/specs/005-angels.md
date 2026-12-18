@@ -192,6 +192,38 @@ Eren (2026-12-18): the baseline's 12 s is itself slowed down by the 0.25 s tick,
   - The R(t) peak in those runs fell around run second 24-28. Each reset multiplied the angels 5-21×.
   - An Earth reset to compare with the 12 s baseline is still to do. It comes with phase 4a.
 
+## Phase 4a: the game's safe angel buy (AC.Auto 0.5.0)
+
+Eren (2026-12-18): after every reset, press "buy safe angel upgrades". This calls the button's function, not
+the button.
+
+- New category **Buy safe angel upgrades** (`BuySafeAngelUpgrades`, default off).
+- Once per run (planet + reset count, `OncePerRun`), it calls
+  `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angel currency)`. That is the button's own
+  code: unowned angel upgrades in list order, up to 1% of angels on hand.
+- The game's "buy all" is unlocked on events after the first reset, but on planets only by the **quickbuy
+  manager** (`manager.generator.earth.quickbuy`, `ManagerService.CheckQuickBuyManagerPurchased`). When it is
+  unlocked, AC.Auto calls the button's function. Otherwise it takes the same list once per run and buys it one
+  at a time through `UpgradeService.AttemptUpgradePurchase`. It stops at any item above 1% of the angels at that
+  moment, so the game never shows its "spend angels?" confirmation. (Found in game 2026-12-18: on Earth the
+  first design waited forever.)
+- The row previews the press with `SafeAngel.Plan` (AC.Logic, the game's rule, tested): "N for X angels".
+- It only counts upgrades paid in the current planet's angels, so a stale service after a planet switch buys
+  nothing.
+- Dry run logs "press safe angel buy: …" and buys nothing.
+- Done when: after a reset, the log shows the safe buy once, the angel count drops by at most 1%, and it does
+  not repeat in the same run.
+
+Checked in game (2026-12-18, Earth, 2.145 million angels after a reset (1% = 21,450)): the first build waited for the
+game's buy-all, which never comes on Earth without the quickbuy manager. With the fallback, after a restart the
+log shows `safe angel buy: 1 for 10.000,00 angels, one at a time`, then `buy 0057 for 10.000,00 angels`, and the
+row reads "done for this run". 0057 (x3 all businesses, 10k) is the only list-order prefix within 1%: the next item, 0058, costs 100k. The
+table dump right after shows 0057 owned.
+
+Known limits (PR 15 review): the fallback checks each item against 1% of the angels at that moment, which
+falls after every buy, so it can stop a little earlier than the game's button (it never buys more). Turning on
+dry run mid-queue pauses it (`SafeAngelQueue`, tested).
+
 ## Risks
 
 | Risk | Handling |

@@ -11,6 +11,7 @@ using HyperDrive.StorePurchasing;
 using IdleEngine.Upgrades;
 using Scaffold.Generators;
 using Scaffold.Managers;
+using Scaffold.Upgrades;
 using Scaffold.Utilities;
 using UnityEngine;
 
@@ -25,7 +26,7 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, Businesses }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, Businesses }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
@@ -35,6 +36,9 @@ namespace AC.Auto
         private readonly Dictionary<Category, Pending> pending = new Dictionary<Category, Pending>();
         private readonly Dictionary<Category, float> heldUntil = new Dictionary<Category, float>();
         private readonly FrameBudget budget = new FrameBudget(50, 3);
+        private readonly OncePerRun safeAngelPress = new OncePerRun();
+        private readonly SafeAngelQueue safeAngelQueue = new SafeAngelQueue();
+        private string? safeAngelRun;
 
         /// <summary>An async manager or upgrade purchase; each category has its own, so they never block each other.</summary>
         private sealed class Pending
@@ -90,6 +94,7 @@ namespace AC.Auto
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
+            Step(Category.AngelUpgrades, AutoPlugin.BuySafeAngelUpgrades.Value, BuySafeAngelUpgrades, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
         }
 
@@ -214,6 +219,82 @@ namespace AC.Auto
                 var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
                 return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
             });
+        }
+
+        /// <summary>
+        /// Spec 005 phase 4a: once per run (planet and reset count), the game's "buy safe angel upgrades": the unowned
+        /// angel upgrades in list order, up to 1% of the angels on hand. When the game's "buy all" is unlocked (on a
+        /// planet that takes the quickbuy manager) it calls the button's own function. Otherwise it buys the same list
+        /// one at a time through AttemptUpgradePurchase; each stays within 1% of the angels at that moment, so the game
+        /// never asks to confirm an angel spend.
+        /// </summary>
+        private bool BuySafeAngelUpgrades(Category category)
+        {
+            var service = GameHooks.Upgrades;
+            var prestige = GameServices.Prestige;
+            if (service == null || prestige == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            string angelId = prestige.GetPrestigeCurrencyString();
+            double angels = prestige.GetCurrentPrestigeCurrency().ToDouble();
+            string runKey = (GameServices.Balance?.ActivePlanetName ?? "?") + ":" + GameHooks.TimesPrestiged(prestige);
+            // Only upgrades paid in this planet's angels: after a planet switch the service may still be the old one.
+            var unowned = service.AllPrestigeCurrencyUpgrades
+                .Where(u => !service.OwnedUpgrades.Contains(u.ID) && u.UpgradeCost.ID == angelId)
+                .ToList();
+
+            CheckPending(category);
+            if (safeAngelRun == runKey)
+                return BuyNextSafeAngel(category, service, unowned, angels);
+
+            var (count, cost) = SafeAngel.Plan(unowned.Select(u => u.UpgradeCost.Amount.ToDouble()).ToList(), angels);
+            string plan = $"{count} for {NumberFormat.Convert(cost)} angels";
+            if (count == 0)
+            {
+                Next[category] = "nothing within 1% of angels";
+                return false;
+            }
+            Next[category] = plan + " (once per run)";
+            if (AutoPlugin.DryRun.Value)
+            {
+                Record(category, $"press safe angel buy: {plan}");
+                return false;
+            }
+            if (!safeAngelPress.Take(runKey))
+                return false;
+            if (service.QuickBuyUnlocked.Value)
+            {
+                int before = service.OwnedUpgrades.Count;
+                service.QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angelId);
+                Record(category, $"buy {service.OwnedUpgrades.Count - before} angel upgrades (game's safe buy) for {NumberFormat.Convert(cost)} angels");
+                return false;
+            }
+            safeAngelRun = runKey;
+            safeAngelQueue.Start(unowned.Take(count).Select(u => u.ID));
+            Record(category, $"safe angel buy: {plan}, one at a time");
+            return BuyNextSafeAngel(category, service, unowned, angels);
+        }
+
+        private bool BuyNextSafeAngel(Category category, UpgradeService service, List<UpgradeModel> unowned, double angels)
+        {
+            if (pending.ContainsKey(category))
+                return false;
+            string? id = safeAngelQueue.Next(AutoPlugin.DryRun.Value,
+                x => unowned.FirstOrDefault(u => u.ID == x)?.UpgradeCost.Amount.ToDouble(), angels);
+            if (id == null)
+            {
+                Next[category] = AutoPlugin.DryRun.Value && safeAngelQueue.Count > 0
+                    ? $"{safeAngelQueue.Count} left (paused: dry run)"
+                    : "done for this run";
+                return false;
+            }
+            UpgradeModel model = unowned.First(u => u.ID == id);
+            Next[category] = $"buying safe angel upgrades, {safeAngelQueue.Count} left";
+            Record(category, $"buy {Name(id)} for {NumberFormat.Convert(model.UpgradeCost.Amount)} angels");
+            var task = service.AttemptUpgradePurchase(model, new List<IPurchaseContext>());
+            return Track(category, id, task, () => task.Result.Status == TaskResultStatus.Success);
         }
 
         private bool BuyBusiness(Category category)

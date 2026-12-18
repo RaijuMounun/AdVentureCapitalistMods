@@ -24,8 +24,6 @@ namespace AC.Auto
     {
         private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<BigDouble>> Pending =
             AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<BigDouble>>("pendingPrestigeCurrency");
-        private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<int>> TimesPrestiged =
-            AccessTools.FieldRefAccess<BasePrestigeService, ReactiveProperty<int>>("timesPrestiged");
 
         private readonly RefreshGate gate = new RefreshGate(1.0);
         private readonly RunClock clock = new RunClock();
@@ -70,7 +68,7 @@ namespace AC.Auto
         private void WriteRow(BasePrestigeService prestige, double now)
         {
             string planet = Planet();
-            int resets = TimesPrestiged(prestige).Value;
+            int resets = GameHooks.TimesPrestiged(prestige);
             if (clock.Update(planet, resets, now))
                 AutoPlugin.Log.LogInfo($"Probe: reset seen on {planet}, run clock started");
             double earned = prestige.GetTotalPrimaryCurrencyEarnedThisPrestige().ToDouble();
