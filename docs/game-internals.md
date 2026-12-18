@@ -18,7 +18,7 @@ verified; anything not checked at runtime is marked **unverified**.
 | Anti-cheat | no ACTk (no `CodeStage`/`Obscured*`), no EAC/BattlEye | string search over all `Managed/*.dll` |
 | IMGUI | `UnityEngine.IMGUIModule.dll` present; Mono builds are not stripped like IL2CPP | file present; **unverified** that it renders |
 | Input | new Input System is active; whether legacy `Input` is also enabled is **unverified** | `Player.log`: "Input System module state changed to: Initialized"; both `Unity.InputSystem.dll` and `UnityEngine.InputLegacyModule.dll` ship |
-| Big numbers | custom type from `BigMath.Runtime.dll` (game DLL) | file present; how cash is stored is **unverified** |
+| Big numbers | `BigDouble` from `BigMath.Runtime.dll` (game DLL); cash per second and costs use it | decompiled `GeneratorService` signatures |
 
 ## Backend and services (from shipped assemblies)
 
@@ -34,16 +34,50 @@ Braze, AppsFlyer, ad SDKs (MaxSdk, TapJoy, MyChips), Unity Purchasing. Hyper Hip
 | Steam Cloud files | `Steam/userdata/<id>/346900/remote/`: `earth-gamestate-3.sav`, `earth-playerdata.sav`, event saves `YYMM_<theme>-gamestate-3.sav` | listing; newest dated 2025-06-23, `root 0` (Steam Remote Storage API) in `remotecache.vdf` |
 | Local data folder | `%USERPROFILE%\AppData\LocalLow\Hyper Hippo Productions Ltd_\AdCap!\`: `Player.log`, splash screen cache, `com.unity.addressables\`; **no save file** | listing after the first launch on 2026-12-18 |
 | Account | the game logs in to PlayFab at startup (`PlatformAccount: Successfully logged in`) | `Player.log` |
-| Where the new save lives | **unknown**: no local `.sav`, nothing new in Steam Cloud. Candidates: PlayFab (server), PlayerPrefs (registry), or written only on exit | listing; find in spec 001 step 0.5 |
+| Where the new save lives | **PlayerPrefs** (registry `HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!`), keys `save.balance.earth`, `save.shared.data`, each with `.hash` and `.hash.pending`; plus a **PlayFab UserData copy** under the same keys | key names read from the registry after a clean exit (2026-12-18); code in `Scaffold/GameSaveManager.cs`, `AdCapScaffold/GameSaveContainer.cs` |
 | Save code | `GameSaveManager`, `GameSaveModel`, `GameSaveContainerModel`, `JsonSaveService`, `AdCapSnapshotUtility`, `HyperDrive.VersionedSaves.Runtime` | type names in `Assembly-CSharp.dll`; behaviour **unverified** |
 
 The old Steam Cloud saves predate the update that reset progress. Do not touch them by hand.
+
+How saving works (decompiled, not traced at runtime):
+
+- `GameSaveManager.SaveGame(sourceId, forceRemote)` asks every registered `GameSaveContainer` for its data.
+  `GameSaveContainer.GetSaveData` serializes a `GameSaveContainerModel(timestamp, key, saveVersion, data)` with
+  `JsonConvert` and writes it to PlayerPrefs `save.<key>` at once (local save).
+- The same data goes to PlayFab `UpdateUserData`, rate-limited by `SaveConfig.SavingTimerSeconds` unless forced.
+- `LoadGame(key)` always calls PlayFab `GetUserData` first. Only if that succeeds: the local PlayerPrefs copy
+  wins when it exists and deserializes (`TryGetLocalSerializedSaveData` does no hash check), otherwise the remote
+  data is used. After 5 failed PlayFab calls it publishes `GameSaveFailedEvent` and loads nothing: **no offline
+  load**. The `.hash` / `.hash.pending` keys are used by `TryResolveRemoteSaveData` (not read yet).
+- Payload: PlayerPrefs `save.<key>` holds JSON `GameSaveContainerModel { timestamp, key, saveVersion,
+  serializedGameData }`; `serializedGameData` comes from `JsonSaveService.TrySave` (in a HyperDrive assembly, not
+  Assembly-CSharp; inner format not read yet).
+- `GameSaveManager.ExportSave(...)` / `ImportSave(string)` exist: a ready-made JSON export path for the dump.
+- Consequence: anything a mod changes in game state reaches Hyper Hippo's server with the next remote save.
+- Backup: `reg export "HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!" <file>.reg` with the game closed.
+  Backups live in `%USERPROFILE%\Documents\AdCapBackups\` (outside the repo; they hold account data).
+  The PlayFab copy cannot be backed up locally.
+
+## Time (decompiled, not traced at runtime)
+
+- `Scaffold.Times.HotTickObservable` emits `Time.deltaTime * 1e7` ticks every frame (`Observable.EveryUpdate`).
+  `TimerService.StartClock` feeds every game timer (`STATE`, `GLOBAL`, `GENERATOR`, `GOLDEN_TASKS`) and
+  `RealTicks` from it. So the game clock follows `Time.deltaTime`, and scaling it speeds up everything.
+- `TimerService.UtcNow = now + RealTicks + nowOffset`; `now` is synced to PlayFab server time
+  (`SyncWithPlayfabTime`), `nowOffset` comes from PlayerPrefs `TimeSkipped`. Save timestamps use `UtcNow`.
+  Scaling `deltaTime` also pushes `UtcNow` ahead of real time; spec 002 must decide whether that matters
+  (offline earnings, remote save timestamps) or scale only the `GENERATOR` timer via `TimerService.AddTime`.
+- `TimerService.AddTimeToAll`, `AddTime(timer, span)` and `PlanetOfflineTime` exist (the game's own time skip).
 
 ## Candidate key classes (Assembly-CSharp; names only, all unverified)
 
 | Class | Guess |
 |---|---|
-| `GameController` | central controller |
+| `Scaffold.Generators.GeneratorService` | businesses ("generators"): `GetGeneratorModelList()`, `GetCashPerSecond()` (`BigDouble`), `CalculateEarnings`, `GetPredictedCost` |
+| `Scaffold.Generators.GeneratorModel` | one business: `ID`, `Definition`, `InventoryItemModel` (owned count), `AutomationManagerModel` (manager), `IsRunning`, `CurrentDuration`, `Timer`, `IsAutomated()` |
+| `GameController` (`BB.Game.System`) | probably the Business Blocks minigame, not the main game (inferred from the namespace) |
+| `Scaffold.Inventory.InventoryService` | currencies and items: `GetPaymentEntityCurrentProperty(id)` returns `IReadOnlyReactiveProperty<BigDouble>`; `GetModelByDefinitionID(id)` |
+| `CurrencyConstants` | currency ids: `primary` (cash, guess), `prestige` (angels, guess), `currency.premium` (gold, guess), `currency.upgrade`, ... |
 | `AdventureService`, `AdventurePlanetModel`, `AdventureViewModel` | planets (Earth, Moon, Mars) and events |
 | `ManagerService`, `ManagerModel`, `AutomationManagerModel` | managers (auto-run businesses) |
 | `InitUpgradeService`, `EzUpgradeService` | upgrades, "buy all affordable" button |
@@ -66,5 +100,12 @@ PlayFab player id, so never copy it into the repo.
 
 ## Tooling state
 
-- Nothing installed yet. Plan: BepInEx 5 (x86) in the game folder, UnityExplorer (BepInEx 5 Mono build) for
-  live inspection, ILSpy (`ilspycmd`) for decompiling into `tools/out/` (gitignored).
+- BepInEx 5.4.23.6 `win_x86` installed 2026-12-18. **Verified:** loads on this game; `LogOutput.log` shows
+  "Running under Unity v6000.0.58", Chainloader starts, no errors.
+- UnityExplorer 4.13.6 (yukieiji fork, `UnityExplorer.BepInEx5.Mono`) in `BepInEx/plugins`. **Verified:**
+  initializes, uses the new Input System, "Loaded modern bundle for Unity 6000.0.58f2". F7 opens it.
+- `ilspycmd` 11.3.0 (global dotnet tool). In Git Bash call `~/.dotnet/tools/ilspycmd.cmd`.
+  Decompile: `ilspycmd.cmd -p -o tools/out/acs -r "<GamePath>\adventure-capitalist_Data\Managed" "<GamePath>\adventure-capitalist_Data\Managed\Assembly-CSharp.dll"`
+  (1896 files, namespaces such as `Scaffold.*`, `IdleEngine.*`, `AdCapScaffold`).
+- Closing: `taskkill /IM adventure-capitalist.exe` without `/F` sends a window close; the game shuts down
+  cleanly (Input System shutdown lines in `Player.log`). Never use `/F`.
