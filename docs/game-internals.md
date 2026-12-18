@@ -114,6 +114,15 @@ How saving works (decompiled, not traced at runtime):
   contexts)` (async). Captured by a postfix on `UpgradeService.Init`. The game also has
   `QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency` (the "buy all" button, once unlocked).
 
+### AC.Auto 0.1.0 runtime check (2026-12-18, Earth)
+
+- Both hooks captured at launch (`Captured UpgradeService`, `Captured generator UI`).
+- Dry run: logged "would buy 0017 for $5 Qa" once, bought nothing. Next planned: manager "discount" ($10
+  tretrigintillion, far out of reach), news x15 ($15.9 Qa).
+- Live: bought upgrades 0017 ($5 Qa), 0018 ($7 Qa), 0019 ($10 Qa) as each became affordable, cheapest first; then
+  news x15 for $15.9 Qa, and the game shows news 225/250 (was 210/225): the milestone was reached.
+- Upgrade and manager ids are internal (`0017`, `discount`); display names are a later nicety.
+
 ### AC.Speed 0.2.0 runtime check (2026-12-18)
 
 - Short cycles: lemon, news, car, pizza and donut were all managed with cycles under 0.1 s (they earn most of the
