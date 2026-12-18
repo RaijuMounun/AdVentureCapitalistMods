@@ -76,8 +76,12 @@ namespace AC.Logic
 
         public IReadOnlyList<string> Entries => entries;
 
+        /// <summary>Entries ever added, including the ones dropped past the capacity (the spec 005 probe logs it).</summary>
+        public int Total { get; private set; }
+
         public void Add(string entry)
         {
+            Total++;
             entries.Insert(0, entry);
             if (entries.Count > capacity)
                 entries.RemoveAt(entries.Count - 1);

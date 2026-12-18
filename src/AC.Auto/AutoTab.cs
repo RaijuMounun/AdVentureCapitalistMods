@@ -17,6 +17,9 @@ namespace AC.Auto
             AutoPlugin.DryRun.Value = GUILayout.Toggle(AutoPlugin.DryRun.Value, " Dry run (decide and show, buy nothing)");
             AutoPlugin.RunOnEvents.Value = GUILayout.Toggle(AutoPlugin.RunOnEvents.Value, " Run on events");
             GUILayout.Label("Status: " + player.Status);
+            AutoPlugin.ProbeEnabled.Value = GUILayout.Toggle(AutoPlugin.ProbeEnabled.Value, " Probe (spec 005 measurement): " + player.Probe.Status);
+            if (!double.IsNaN(player.Probe.LastGrowthRate))
+                GUILayout.Label($"Reset growth rate R(t): {player.Probe.LastGrowthRate * 3600:0.###} ln/h");
             GUILayout.Space(4);
 
             Row(AutoPlayer.Category.Run, AutoPlugin.RunBusinesses, "Run businesses without a manager");

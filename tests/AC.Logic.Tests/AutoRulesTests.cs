@@ -140,3 +140,19 @@ public class EventGateTests
     [Fact] public void Planet_RunsWithSettingOn() => Assert.True(AutoRules.AllowedHere(isEvent: false, runOnEvents: true));
     [Fact] public void Event_RunsWhenAllowed() => Assert.True(AutoRules.AllowedHere(isEvent: true, runOnEvents: true));
 }
+
+public class ActionLogTotalTests
+{
+    [Fact]
+    public void Total_CountsPastCapacity()
+    {
+        var log = new ActionLog(2);
+        log.Add("a");
+        log.Add("b");
+        log.Add("c");
+        Assert.Equal(3, log.Total);
+        Assert.Equal(2, log.Entries.Count);
+    }
+
+    [Fact] public void Total_StartsAtZero() => Assert.Equal(0, new ActionLog(5).Total);
+}

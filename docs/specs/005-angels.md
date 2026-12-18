@@ -117,6 +117,19 @@ ln M over time**:
 Each phase passes the usual gates: tests first for AC.Logic, Stryker at 100%, review, an in-game check, and a
 save backup before anything that writes game state.
 
+## Phase 1: probe (AC.Auto 0.3.0)
+
+- `Probe` in AC.Auto, toggle `[Probe] Enabled` (default on), read-only. Once a second it appends a row to
+  `BepInEx/AC.Auto/probe-<time>.csv`. The columns are `ProbeRow.Header` in AC.Logic, a pinned file format.
+- Run time starts at a reset seen while the game runs (`timesPrestiged` changes), so R(t) is empty until the
+  first reset after launch.
+- `earnPerSecond` is the change in this run's earnings over the second, so purchases do not distort it.
+- Once per planet load it writes `tables-<planet>-<time>.json`: every angel and cash upgrade (id, cost, target,
+  effect, intensity, owned) and every business definition.
+- The Auto tab shows the probe status and R(t) in ln per hour.
+- Done when: the CSV and the tables file appear in the game folder, R(t) appears after a reset, and the run
+  clock restarts on the next reset.
+
 ## Risks
 
 | Risk | Handling |
