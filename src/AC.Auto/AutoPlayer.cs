@@ -35,6 +35,9 @@ namespace AC.Auto
         private string? goalLoggedFor;
         private readonly UnownedCache<UpgradeModel> cashUnowned = new UnownedCache<UpgradeModel>(u => u.ID);
         private readonly UnownedCache<UpgradeModel> angelUnowned = new UnownedCache<UpgradeModel>(u => u.ID);
+        // The caches key on the counts; a swap that keeps both counts (a subscription upgrade removed while another
+        // is bought) would stay stale, so they are rebuilt once a second anyway (PR 23 review). One scan a second is cheap.
+        private readonly RefreshGate unownedRebuild = new RefreshGate(1);
         private readonly RefreshGate decisionGate = new RefreshGate(0.25);
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
@@ -111,6 +114,11 @@ namespace AC.Auto
             }
             Status = dryRun ? "dry run: buys nothing" : "on";
 
+            if (unownedRebuild.ShouldRun(Time.realtimeSinceStartup))
+            {
+                cashUnowned.Invalidate();
+                angelUnowned.Invalidate();
+            }
             var frame = budget.StartFrame();
             var clock = Stopwatch.StartNew();
             // Once-per-run decisions: 4 times a second, called once each, outside the purchase budget. Every frame
