@@ -1,3 +1,5 @@
+using AdScaff.LemonadeStand;
+using AdScaff.Minigames;
 using AC.Core;
 using IdleEngine.TaskBasedEvents;
 using Scaffold.Goals;
@@ -83,6 +85,9 @@ namespace AC.Auto
 
         /// <summary>The event's task service (spec 007 part A); rebuilt per event planet, the latest wins.</summary>
         internal static TaskBasedEventService? EventTasks { get; set; }
+
+        internal static LemonadeStandService? Lemonade { get; set; }
+        internal static MinigameListAndActivationService? Minigames { get; set; }
 
         /// <summary>The planet that was active when EventTasks was created.</summary>
         internal static string? EventTasksPlanet { get; set; }
@@ -189,6 +194,26 @@ namespace AC.Auto
             GameHooks.EventTasks = __instance;
             GameHooks.EventTasksPlanet = GameServices.Balance?.ActivePlanetName;
             AutoPlugin.Log.LogInfo($"Captured TaskBasedEventService for {GameHooks.EventTasksPlanet}");
+        }
+    }
+
+    [HarmonyPatch(typeof(LemonadeStandService), nameof(LemonadeStandService.Init))]
+    internal static class CaptureLemonadeStandService
+    {
+        private static void Postfix(LemonadeStandService __instance)
+        {
+            GameHooks.Lemonade = __instance;
+            AutoPlugin.Log.LogInfo("Captured LemonadeStandService");
+        }
+    }
+
+    [HarmonyPatch(typeof(MinigameListAndActivationService), nameof(MinigameListAndActivationService.Init))]
+    internal static class CaptureMinigameService
+    {
+        private static void Postfix(MinigameListAndActivationService __instance)
+        {
+            GameHooks.Minigames = __instance;
+            AutoPlugin.Log.LogInfo("Captured MinigameListAndActivationService");
         }
     }
 

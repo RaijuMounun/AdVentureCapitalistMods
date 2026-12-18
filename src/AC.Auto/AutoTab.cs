@@ -31,6 +31,11 @@ namespace AC.Auto
             AutoPlugin.ResetDryRun.Value = GUILayout.Toggle(AutoPlugin.ResetDryRun.Value, "    Reset dry run (log \"would reset\" only)");
             AutoPlugin.AutoResetOnEvents.Value = GUILayout.Toggle(AutoPlugin.AutoResetOnEvents.Value, "    Auto reset on events too");
             Row(AutoPlayer.Category.Goals, AutoPlugin.ClaimGoals, "Claim finished goals (not chests)");
+            GUILayout.BeginHorizontal();
+            AutoPlugin.PlayLemonade.Value = GUILayout.Toggle(AutoPlugin.PlayLemonade.Value, " Play the lemonade stand (never bombs) + free tokens", GUILayout.Width(300));
+            GUILayout.Label("next: " + player.Lemonade.Status);
+            GUILayout.EndHorizontal();
+            AutoPlugin.LemonadeDryRun.Value = GUILayout.Toggle(AutoPlugin.LemonadeDryRun.Value, "    Lemonade dry run (log \"would slice\" only)");
             Row(AutoPlayer.Category.Businesses, AutoPlugin.BuyBusinesses, "Buy businesses (cheapest next milestone)");
 
             GUILayout.BeginHorizontal();
