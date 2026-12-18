@@ -117,6 +117,54 @@ ln M over time**:
 Each phase passes the usual gates: tests first for AC.Logic, Stryker at 100%, review, an in-game check, and a
 save backup before anything that writes game state.
 
+## Phase 1: probe (AC.Auto 0.3.0)
+
+- `Probe` in AC.Auto, toggle `[Probe] Enabled` (default on), read-only. Once a second it appends a row to
+  `BepInEx/AC.Auto/probe-<time>.csv`. The columns are `ProbeRow.Header` in AC.Logic, a pinned file format.
+- Run time starts at a reset seen while the game runs (that planet's `timesPrestiged` changes; each planet
+  keeps its own clock, and a planet switch is not a reset), so R(t) is empty until the first reset after launch.
+- `earnPerSecond` is the change in this run's earnings over the second, so purchases do not distort it. It is
+  empty on the first row after a planet switch or a reset. Values past 1e308 are written as empty cells.
+- Once per planet load it writes `tables-<planet>-<time>.json`: every angel and cash upgrade (id, cost, target,
+  effect, intensity, owned) and every business definition.
+- The Auto tab shows the probe status and R(t) in ln per hour.
+- Done when: the CSV and the tables file appear in the game folder, R(t) appears after a reset, and the run
+  clock restarts on the next reset.
+
+### First probe output (2026-12-18, build before the PR 13 review fixes)
+
+- Earth: 9,950 angels pending, 0 on hand. The bonus per angel is **0.045-0.055, not 0.02**: Earth cash upgrades
+  raise angel effectiveness too (they reset with the run).
+- 194 Earth angel upgrades: 109 raise output (all businesses or one), 4 raise angel effectiveness (+0.02 each),
+  and 81 have no modifier (rewards). The first one is ×3 for all businesses at 10,000 angels.
+- The event's internal planet id is `ftue`. Eren had 12 resets and 1.29e9 angels there. The old build read the
+  switch to it as a reset, which the review fix covers.
+
+## Phase 2: baseline run (2026-12-18, measured)
+
+The first Earth reset was done by Claude with the game's own button: "al", then "Sıfırla ve Al", then "Geç" on the
+Flex Credit offer. The other option, "keep progress" for 20 gold, was not taken. The run used AC.Auto 0.3.0
+(spec 003 rules, all categories live) and AC.Speed ×100. Data: `probe-20261218-215750.csv`.
+
+| Measure | Value |
+|---|---|
+| Before reset | 3.6e15/s earned; 0 angels, 11,676 claimed; bonus per angel 0.055 |
+| Back to pre-reset income | **12 s** after the reset |
+| Ramp done (cost wall: the cheapest next milestone is far away) | about 25 s; then 2.3e18/s, ~640× the pre-reset rate |
+| AC.Auto actions in the first 15 s | 85 (about 6/s at its 4 ticks a second with several categories) |
+| R(t) peak | **94 ln/h at run second 33**, with P = 16,026 = 1.37 × A |
+| At 5 min | P = 117k (10 × A), R down to 29 ln/h |
+
+**What this means:**
+- The ramp is short, but in a run that should last about 35 s, 12-25 s of ramp is a large share. Phase 3
+  (fast ramp) pays off.
+- The best reset point comes very early, near "pending ≈ angels on hand". It agrees with the community's
+  doubling rule at this stage, but the R(t) rule finds it without a fixed ratio.
+- Waiting 5 minutes instead of 33 s gave 10× the angels in one reset. Resetting at every peak compounds much
+  faster: ln-growth of 94/h versus 29/h. Auto reset (phase 5) is the biggest lever.
+- Popups after a reset: the Flex Credit offer, then a store offer ("Bizden Birisin Teklifi"). AC.Auto kept
+  buying behind both.
+
 ## Risks
 
 | Risk | Handling |

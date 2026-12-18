@@ -35,6 +35,12 @@ namespace AC.Auto
         private Task? pendingPurchase;
 
         internal readonly ActionLog Log = new ActionLog(20);
+        internal readonly Probe Probe;
+
+        internal AutoPlayer()
+        {
+            Probe = new Probe(Log);
+        }
         internal readonly Dictionary<Category, string> Next = new Dictionary<Category, string>();
         internal string Status = "off";
 
