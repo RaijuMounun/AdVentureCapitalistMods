@@ -58,7 +58,51 @@ How saving works (decompiled, not traced at runtime):
   Backups live in `%USERPROFILE%\Documents\AdCapBackups\` (outside the repo; they hold account data).
   The PlayFab copy cannot be backed up locally.
 
-## Time (decompiled, not traced at runtime)
+## Runtime findings (AC.Core 0.1.0, 2026-12-18)
+
+- **Verified:** Harmony postfixes capture the live services: `GeneratorService.InitAndLoadSaveData`,
+  `BasePrestigeService.LoadSaveData`, `BalanceSwitchService.Init`, and the `InventoryService` and
+  `GameSaveManager` constructors. `GameSaveManager` is constructed twice at startup (the latest one is kept; the dump
+  works with it).
+- **Verified:** `BalanceSwitchService.ActivePlanetName` is `earth`; cash is inventory item
+  `currency.earth.primary` (`InventoryService.GetModelByDefinitionID(id).Current`). Business ids:
+  `GeneratorModel.Definition.ID` = `generator.earth.lemon` etc.; `GeneratorModel.ID` is a GUID.
+- **Verified:** `GameSaveManager.ExportSave(new List<string>())` returns `{"shared.data|0": ..., "balance.earth|0": ...}`.
+  Each value, and each block's `SerializedData` inside it, is base64 of zlib (max compression, starts `eNq`)
+  JSON: `{ "Version", "Blocks": [{ "Key", "Version", "SerializedData" }], "CheckSums": [{ "Key", "CheckSum" }] }`.
+  `JsonSaveService.TrySave` (`HyperDrive.VersionedSaves.Runtime.dll`) only serializes: per block
+  `SerializedData = base64(zlib(JsonUtility.ToJson(handler.GetVersionedSave())))` and a checksum entry
+  `{ Key = HashHelper.GetHashString(blockKey), CheckSum = HashHelper.GetHashString(SerializedData) }` (plain hash, no
+  secret; checksum list shuffled). It writes nothing, so `ExportSave` is read-only. **Any future save write must
+  keep these checksums valid.**
+- `BasePrestigeService.GetPrestigePendingEarnings()` returns `pendingPrestigeCurrency.ToReadOnlyReactiveProperty()`:
+  a new subscription per call. Read the `pendingPrestigeCurrency` field instead.
+- `shared.data` holds `RegisteredPlayfabIDs` (account id), redacted in dumps.
+- IMGUI keys (`Event.current` KeyDown) work; the legacy `Input` question no longer matters for AC.Core.
+
+### Exit crash with BepInEx (2026-12-18)
+
+- Every exit with BepInEx 5.4.23.6 loaded ends in a native crash inside `UnityPlayer.dll`, after Unity's own
+  shutdown (`Input System module state changed to: Shutdown` is logged first). Crash reports:
+  `%LOCALAPPDATA%\Temp\Hyper Hippo Productions Ltd_\AdCap!\Crashes\`.
+- A/B on 2026-12-18 (normal window close each time): AC.Core + UnityExplorer: crash. UnityExplorer only: crash.
+  BepInEx only: crash (2 of 2). BepInEx disabled (`doorstop_config.ini` `enabled = false`): clean exit (2 of 2).
+  Not fixed by `UnityLogListening = false` or `HideManagerGameObject = true`. So BepInEx itself, not our mods.
+- **The local save is written before the crash:** `TimerStampSaveKey.SaveTime` 18:28:40 local, crash 18:28:41.
+  Progress survived crashed exits in Eren's test too. Treated as cosmetic until shown otherwise.
+- Clicks reach game buttons through `InputSystemUIInputModule` (stack trace in the crash log), and UnityExplorer's
+  UniverseLib keeps the `EventSystem` enabled, so AC.Core blocks clicks by clearing `EventSystem.RaycastAll`
+  results while the pointer is over the menu.
+
+### Progress rollback seen on 2026-12-18 (cause not known)
+
+- 15:21: dump shows 250 lemon stands, cash 4.16e9; its save timestamp (`TimerStampSaveKey.SaveTime`) is
+  12:23:30 UTC while the dump was taken at 12:21:14 UTC: the game clock ran ~2 min ahead. UnityExplorer's time
+  scale showed `100.0` at that moment.
+- The game was then closed with a normal window close and relaunched (15:26). After the relaunch: 30 lemon
+  stands, cash 6.3e4, tutorial popups again. No save or load error in `Player.log` / `Player-prev.log`.
+- Eren confirmed he set UnityExplorer's time scale to 100. That exit also crashed (see above), but crashed exits
+  keep the local save, so the time-scale drift is the main suspect. Not proven. Spec 002 (speed) must explain and avoid this before it ships.
 
 - `Scaffold.Times.HotTickObservable` emits `Time.deltaTime * 1e7` ticks every frame (`Observable.EveryUpdate`).
   `TimerService.StartClock` feeds every game timer (`STATE`, `GLOBAL`, `GENERATOR`, `GOLDEN_TASKS`) and

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure logic: no Unity, BepInEx or game references, so it builds and is tested in CI. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>AC.Logic</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Assembly version 13.0.0.0, the same the game ships; the game's copy is loaded at runtime, ours is never deployed. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
