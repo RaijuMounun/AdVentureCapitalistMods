@@ -82,12 +82,15 @@ How saving works (decompiled, not traced at runtime):
 
 ### AC.Speed runtime check (2026-12-18)
 
-- FPS measured by AC.Speed: 640-700 with the game's own setting and the same with the unlock on. So vsync does
-  not limit this build on Eren's machine (180 Hz monitor), and the per-frame payout cap is about 650 × cycle
-  seconds. The FPS unlock makes no difference here; fixed FPS steps are not needed for now.
+- FPS: Eren sees the game locked to his 180 Hz monitor by default (vsync); with AC.Speed's unlock it runs at
+  600-680. (One reading of about 700 with the unlock off, right after launch, did not hold up; maybe before
+  InitSteamActivity turned vsync on.) So the per-frame payout cap is about 180 × cycle seconds by default and
+  about 600 × cycle seconds unlocked.
 - x10 on the GENERATOR channel: the hockey countdown went 2:23 → 1:32 in about 5 s of real time.
 - After 5 minutes at x10, `TimerStampSaveKey.SaveTime` in a dump was 7 s behind real UTC (the last periodic save),
   not ahead. Compare: UnityExplorer time scale 100 put it about 2 minutes ahead.
+- Eren checked: speed off changes nothing; time scale 2 shows the red warning. Ad and event timers not checked
+  (the reviewer confirmed only business `CountdownTimer`s listen to the GENERATOR channel).
 - Close and relaunch at x10 kept progress (131.3 B → 155.5 B, the gain matches about 70 s of x10 play after the
   relaunch).
 
