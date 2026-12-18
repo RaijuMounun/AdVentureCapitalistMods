@@ -1,6 +1,6 @@
 # Spec 001: Core, menu and state reader (v0.1)
 
-Status: draft, waiting for Eren's approval.
+Status: approved 2026-12-18. Not implemented yet.
 
 ## Goal
 
@@ -107,8 +107,3 @@ AdVentureCapitalistMods/
 | Numbers are a custom big-number type (`BigMath.Runtime`) | Discovery | Format through the game's own formatter; `AC.Logic` gets a double view |
 | Save model holds tokens | Discovery | Field drop list, see Privacy |
 | IMGUI clicks fall through to the uGUI game screen | Criterion 6 | Disable the `EventSystem` while the pointer is over the window (RI.Core approach) |
-
-## Note for Eren
-
-Your old progress is not gone: Hyper Hippo kept the pre-rewrite build as a legacy version under Steam >
-AdVenture Capitalist > Properties > Game Versions & Betas, with your old save. These mods target the current build.
