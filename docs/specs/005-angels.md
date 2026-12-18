@@ -352,6 +352,14 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
   once per run, cheapest first, the prefix within 1% of the angels (`SafeAngel.Plan`), through
   `ManagerService.AttemptManagerPurchase`. Each is checked against 1% of the live angels first, so the game's
   "spend angels?" popup never opens.
+- Upgrades and managers each have their own 1% (so up to about 2% of the angels per run), and each single
+  purchase stays under the game's confirmation threshold (PR 19 review). A manager whose purchase does not
+  complete at once is tracked, and the rest of that run's managers wait for the next run.
+- **Smart spend decides mid-run too.** Runs got so fast that pending passed 10% of the expected within the first
+  quarter second, so "decide only while pending ≤ 10%" never let it decide. `AngelSpend.Run` now takes the cash
+  already earned this run: an upgrade multiplies only the rest of the run (`L(T + E₀ + k·E_rest)`), so the plan is
+  right at any point, and the 10% guard is gone.
+- The safe buy, the angel managers and the smart spend each write a summary line to `LogOutput.log`.
 
 ## Risks
 

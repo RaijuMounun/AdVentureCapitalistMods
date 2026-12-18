@@ -346,7 +346,7 @@ namespace AC.Auto
         {
             var service = GameHooks.Upgrades;
             var prestige = GameServices.Prestige;
-            if (service == null || prestige == null)
+            if (service == null || prestige == null || GameHooks.Managers == null)
             {
                 Next[category] = "waiting for the game";
                 return false;
@@ -407,6 +407,7 @@ namespace AC.Auto
                 }
                 safeAngelQueue.Start(Array.Empty<string>());
                 Record(category, $"buy {bought} angel upgrades (safe, 1%) for {NumberFormat.Convert(cost)} angels");
+                AutoPlugin.Log.LogInfo($"AC.Auto bought {bought} safe angel upgrades");
             }
             if (managerCount > 0)
                 BuySafeAngelManagers(category, managers.Take(managerCount).ToList(), prestige);
@@ -437,7 +438,10 @@ namespace AC.Auto
                 Record(category, $"buy {Name(model.ID)} for {NumberFormat.Convert(model.Cost.Amount)} angels");
             }
             if (bought > 0)
+            {
                 Record(category, $"bought {bought} angel managers (safe, 1%)");
+                AutoPlugin.Log.LogInfo($"AC.Auto bought {bought} angel managers (safe, 1%)");
+            }
         }
 
         /// <summary>
@@ -490,14 +494,10 @@ namespace AC.Auto
                 .Where(c => c != null && !double.IsInfinity(c.Cost))
                 .Select(c => c!)
                 .ToList();
-            double expected = AutoPlugin.ExpectedRunGain.Value * angels;
-            if (!AngelSpend.EarlyEnough(GameHooks.PendingAngels(prestige).ToDouble(), expected))
-            {
-                Next[category] = "run too far along to decide (next run)";
-                return false;
-            }
             double maxFraction = Math.Max(0, Math.Min(AutoPlugin.MaxAngelSpendPercent.Value, 100)) / 100;
-            var run = new AngelSpend.Run(angels, lifetimeBefore, AutoPlugin.ExpectedRunGain.Value, bonus, rate, maxFraction);
+            double earned = prestige.GetTotalPrimaryCurrencyEarnedThisPrestige().ToDouble();
+            var run = new AngelSpend.Run(angels, lifetimeBefore, AutoPlugin.ExpectedRunGain.Value, bonus, rate, maxFraction,
+                double.IsInfinity(earned) ? 0 : earned);
             var plan = AngelSpend.Plan(candidates, run);
             if (plan.Count == 0)
             {
@@ -526,6 +526,7 @@ namespace AC.Auto
                 Record(category, $"buy {Name(step.Id)} for {NumberFormat.Convert(step.Cost)} angels (+{NumberFormat.Convert(step.Gain)} at run end)");
             }
             smartDoneStatus = $"done for this run: bought {bought} of {plan.Count}";
+            AutoPlugin.Log.LogInfo($"AC.Auto smart angel spend: bought {bought} of {plan.Count} for {NumberFormat.Convert(cost)} angels");
             Next[category] = smartDoneStatus;
             return false;
         }

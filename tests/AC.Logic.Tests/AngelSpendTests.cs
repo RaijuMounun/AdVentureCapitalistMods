@@ -134,10 +134,27 @@ public class AngelSpendTests
         Assert.Equal(end2 - end1, plan[1].Gain, 6);
     }
 
-    // The model assumes the whole run is still ahead: decide only while the pending angels are under 10% of the
-    // expected (PR 16 review: the toggle turned on mid-run).
-    [Fact] public void EarlyEnough_AtStart() => Assert.True(AngelSpend.EarlyEnough(0, 1000));
-    [Fact] public void EarlyEnough_AtTenPercent() => Assert.True(AngelSpend.EarlyEnough(100, 1000));
-    [Fact] public void EarlyEnough_PastTenPercent_No() => Assert.False(AngelSpend.EarlyEnough(101, 1000));
-    [Fact] public void EarlyEnough_NothingExpected_No() => Assert.False(AngelSpend.EarlyEnough(0, 0));
+
+    // Mid-run: the earnings already made are not multiplied, only the rest of the run (Eren, 2026-12-19: runs are so
+    // fast that "decide only in the first 10%" never let it decide).
+    private static AngelSpend.Run Mid(double earnedShare)
+    {
+        double total = AngelSpend.CashFor(1000, 1); // T = 0, P = A = 1000
+        return new AngelSpend.Run(1000, 0, 1, 0, 1, 1, earnedShare * total);
+    }
+
+    [Fact] public void Mid_Baseline_StillAPlusP() => Assert.Equal(2000, Mid(0.5).EndAngels(0, 1, 0), 6);
+
+    [Fact]
+    public void Mid_OnlyTheRestIsMultiplied()
+        // Half earned, x4 on the other half: L(0.5E + 2E) = 1000 * sqrt(2.5).
+        => Assert.Equal(1000 + 1000 * System.Math.Sqrt(2.5), Mid(0.5).EndAngels(0, 4, 0), 6);
+
+    [Fact]
+    public void Mid_AllEarned_NothingPays()
+        => Assert.Empty(AngelSpend.Plan(new[] { Out("x9", 1, 9) }, Mid(1)));
+
+    [Fact]
+    public void Mid_MoreThanExpected_NothingLeftToMultiply()
+        => Assert.Equal(1000 + 1000 * System.Math.Sqrt(1.5) - 5, Mid(1.5).EndAngels(5, 9, 0), 6);
 }
