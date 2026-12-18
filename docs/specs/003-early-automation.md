@@ -109,3 +109,16 @@ Config file `eren.adcap.auto.cfg` stores the toggles above, `SpendPercent`, `Run
 | A purchase skips something the UI does (sound, notifications, analytics) | Criteria 4-6, in game | Call the view model's purchase action instead |
 | Purchases spend cash the player wanted for something else (e.g. an event) | SpendPercent, per-action toggles | Every action is off by default |
 | Account risk: automated purchases look like fast play | Note only | Same as AC.Speed; no anti-cheat found |
+
+## Fix: 50 FPS from the cash upgrade scan (AC.Auto 0.11.1, 2026-12-19)
+
+The game sat at about 50 FPS whatever the FPS limit; with AC.Auto off it ran at 629. The cause: "Buy cash
+upgrades" filtered `AllPrimaryCurrencyUpgrades` with `OwnedUpgrades.Contains` every frame, and `OwnedUpgrades` is
+a list (`ReactiveCollection<string>`), so about a thousand upgrades cost about a million string compares, ~18 ms
+a frame. `UnownedCache` (AC.Logic) builds the unowned list once through a `HashSet` and keeps it while the
+service and both counts stay the same; the angel upgrade rows use it too. In game: 673-779 FPS with every row on,
+and cash upgrades still bought.
+PR 23 review: a change that keeps both counts (a subscription upgrade removed while another is bought) would leave
+the list stale, so it is also rebuilt once a second. A stale "unowned" entry is harmless (the game refuses to buy
+an owned upgrade); a stale "owned" one only delays a purchase by up to a second.
+
