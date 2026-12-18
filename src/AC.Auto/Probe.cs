@@ -90,7 +90,7 @@ namespace AC.Auto
                 LastGrowthRate, resets,
                 generators.Sum(m => m.InventoryItemModel.Current.Value.ToDouble()),
                 GameHooks.Upgrades?.OwnedUpgrades.Count ?? double.NaN,
-                GameHooks.Managers.ManagerModels.Count(m => m.IsUnlocked()),
+                generators.Count(m => m.IsAutomated()), // businesses with a manager (ManagerModel.IsUnlocked is the upgrade level)
                 actions.Total,
             };
 

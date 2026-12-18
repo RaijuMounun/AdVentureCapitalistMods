@@ -140,6 +140,31 @@ save backup before anything that writes game state.
 - The event's internal planet id is `ftue`. Eren had 12 resets and 1.29e9 angels there. The old build read the
   switch to it as a reset, which the review fix covers.
 
+## Phase 2: baseline run (2026-12-18, measured)
+
+The first Earth reset was done by Claude with the game's own button: "al", then "Sıfırla ve Al", then "Geç" on the
+Flex Credit offer. The other option, "keep progress" for 20 gold, was not taken. The run used AC.Auto 0.3.0
+(spec 003 rules, all categories live) and AC.Speed ×100. Data: `probe-20261218-215750.csv`.
+
+| Measure | Value |
+|---|---|
+| Before reset | 3.6e15/s earned; 0 angels, 11,676 claimed; bonus per angel 0.055 |
+| Back to pre-reset income | **12 s** after the reset |
+| Ramp done (cost wall: the cheapest next milestone is far away) | about 25 s; then 2.3e18/s, ~640× the pre-reset rate |
+| AC.Auto actions in the first 15 s | 85 (about 6/s at its 4 ticks a second with several categories) |
+| R(t) peak | **94 ln/h at run second 33**, with P = 16,026 = 1.37 × A |
+| At 5 min | P = 117k (10 × A), R down to 29 ln/h |
+
+**What this means:**
+- The ramp is short, but in a run that should last about 35 s, 12-25 s of ramp is a large share. Phase 3
+  (fast ramp) pays off.
+- The best reset point comes very early, near "pending ≈ angels on hand". It agrees with the community's
+  doubling rule at this stage, but the R(t) rule finds it without a fixed ratio.
+- Waiting 5 minutes instead of 33 s gave 10× the angels in one reset. Resetting at every peak compounds much
+  faster: ln-growth of 94/h versus 29/h. Auto reset (phase 5) is the biggest lever.
+- Popups after a reset: the Flex Credit offer, then a store offer ("Bizden Birisin Teklifi"). AC.Auto kept
+  buying behind both.
+
 ## Risks
 
 | Risk | Handling |
