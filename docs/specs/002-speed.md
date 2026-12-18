@@ -1,6 +1,6 @@
 # Spec 002: Speed (v0.1)
 
-Status: draft, waiting for Eren's approval.
+Status: approved 2026-12-18 (FPS limit reduced to vsync / unlimited until we measure).
 
 ## Goal
 
@@ -33,11 +33,13 @@ New plugin **AC.Speed** (`src/AC.Speed`, depends on AC.Core).
    - `RealTicks` and `UtcNow` stay real time: save timestamps and offline earnings stay correct.
    - `STATE`, `GLOBAL`, `GOLDEN_TASKS` stay real time: ad cooldowns, event timers and boosts are not touched.
 2. **FPS unlock** option, because payouts are capped per frame: sets `vSyncCount = 0` and
-   `Application.targetFrameRate` to the chosen limit.
+   `Application.targetFrameRate = -1` (no limit). Off restores the game's vsync. Eren's monitor runs at 180 Hz, so
+   vsync means 180 FPS. First we measure how high unlimited goes; fixed FPS steps are added later from that.
 3. **Time scale guard:** if `Time.timeScale` is not 1 (e.g. set in UnityExplorer), the Speed tab shows a red
    warning: "Time scale is X: this also moves the game clock. Set it back to 1."
-4. The State tab (AC.Core) gets an "effective speed" column per business:
-   `min(multiplier, FPS × cycle seconds)`, which shows where the frame cap bites.
+4. The Speed tab lists each business with its "effective speed":
+   `min(multiplier, FPS × cycle seconds)`, which shows where the frame cap bites. (In the Speed tab, not the
+   State tab, because AC.Core cannot see AC.Speed's multiplier.)
 
 Rejected alternatives:
 
@@ -53,10 +55,10 @@ Rejected alternatives:
 |---|---|
 | Speed on/off | Toggle (default **off**) |
 | Multiplier: 2, 5, 10, 20, 50, 100 | Button row (default 10) |
-| FPS limit: game default (vsync), 120, 240, unlimited | Button row (default: game default) |
+| FPS: game default (vsync) or unlimited | Toggle (default: game default) |
 | Measured FPS, current `Time.timeScale` | Labels |
 
-Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `FpsLimit`, `ToggleKey` (default `F10`).
+Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `UnlockFps`, `ToggleKey` (default `F10`).
 
 ## AC.Logic (tested, under the mutation gate)
 
@@ -74,6 +76,7 @@ Config `BepInEx/config/eren.adcap.speed.cfg`: `Enabled`, `Multiplier`, `FpsLimit
    real UTC time (the bug we are avoiding).
 5. Close and reopen the game (normal close): progress is kept; offline earnings look normal (not 10×).
 6. Setting UnityExplorer's time scale to 2 shows the red warning in the Speed tab.
+8. With FPS unlocked, the Speed tab shows the measured FPS; the number goes into `docs/game-internals.md`.
 7. Ad cooldowns and event timers still run at real speed (spot check).
 
 ## Risks

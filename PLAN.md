@@ -12,6 +12,6 @@ After each step give Eren a short summary and get approval before the next one.
 ## Next
 
 1. Spec 002 (draft `docs/specs/002-speed.md`): speed up only the business timer channel, so
-   `TimerService.UtcNow` stays real time. Waiting for Eren's approval.
+   `TimerService.UtcNow` stays real time. Approved 2026-12-18.
 2. Spec 003: early automation.
 3. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
