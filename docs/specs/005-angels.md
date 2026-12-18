@@ -1,0 +1,135 @@
+# Spec 005: Angel loop: measure, ramp fast, spend angels, reset on time (design, v0.1)
+
+Status: design draft, waiting for Eren's approval. Each phase below gets its own small spec section and PR. This
+document fixes the plan, the measurements and the decision rules.
+
+## Goal
+
+AC.Auto plays a whole run on its own: it climbs fast after a reset, buys the angel upgrades that pay for
+themselves, and resets at the moment that grows the angel count fastest over time. Every rule is chosen from
+measurements, not from folklore. This is Eren's request (2026-12-18). Mini game bots wait until this is done.
+
+## What the game does (decompiled, 9.30.2)
+
+All of these are in `tools/out/acs`.
+
+| Fact | Where |
+|---|---|
+| Lifetime angels `L(c) = floor(sqrt(9 c / 1e11) / 2) * rate − spent`, where `c` is lifetime cash. Earth `rate` = 1. | `BasePrestigeService.CalculateAngelInvestors` |
+| Angels on reset `= L(total + thisRun) − L(total)`. Spent angels cancel out, so spending never lowers what a reset pays. | `InternalCalculateAngelInvestors` |
+| Profit multiplier from angels: `1 + angels × b`, with `b` = 0.02 plus angel-effectiveness modifiers. | `PrestigeService.UpdatePrestigeProductionModifier` |
+| A reset clears businesses, managers, **all upgrades (cash and angel)**, unlocks and cash. Angels on hand stay. | `RegisterResettable` list, `UpgradeService.Reset` → `OwnedUpgrades.Clear()` |
+| So an angel upgrade lasts **one run**, but the angels paid for it are gone **for good**. | same |
+| "Buy safe angel upgrades" buys angel upgrades in list order while their summed cost is at most 1% of angels on hand. | `QuickBuyUpgradeService.GetQuickPurchaseableUpgradeDefinitions` |
+| "Buy all cash upgrades" (same service) buys every affordable cash upgrade in one call. | `PurchaseAllAvailableUpgradesOfCurrency` |
+| The reset flow offers an ad (or a paid boost token) for bonus angels. The plain "claim" button calls the private `InitUIActivity.PrestigeAndReset(amount, adBoosted: false)`. | `InitUIActivity.OfferPrestigeAdWatch` |
+| The game raises "angels doubled" when the pending angels reach the angels already earned. | `BasePrestigeService.BaseInit` |
+
+The angel formula was checked against the live game: the State tab shows +8,013 on reset for about 2.9e18
+lifetime cash, which is what the formula gives with `rate` = 1.
+
+## Where Eren is now (2026-12-18, measured)
+
+- Earth only. The Moon opens at rank 6 and Mars is locked too.
+- **0 angels, +8,013 on reset.** No reset has happened on this save. The first reset alone multiplies profit by
+  about 161 (1 + 8,013 × 0.02).
+- Income is 4.99e13/s at the managed rate (AC.Speed ×100 on top). Every business has a manager. Lemon is at
+  500/600; the others are at 200-250.
+- AC.Auto 0.2 buys at most **one** item per category every 0.25 s (spec 003). Right after a reset almost
+  everything is affordable at once, so this cap is the likely cause of the slow ramp Eren sees.
+
+## Community knowledge (web research, 2026-12-18; sources were thin and often old)
+
+- The common reset rule is "reset when the pending angels double what you have" (`P ≥ A`). The game's own
+  notification uses the same rule. Nobody derives it, and one old thread says the exact timing "doesn't matter
+  much".
+- The wiki's angel-upgrade thresholds: buy all-profit upgrades costing up to 20% of angels for ×2, 30% for ×3,
+  40% for ×4, 50% for ×5-9, and 60% for ×10 or more. It is not known whether the wiki assumes upgrades survive a
+  reset; in 9.30 they don't, so these numbers are a starting point to test, not a rule.
+- "Angel effectiveness" upgrades (+percentage points on `b`) are worth more the more angels you have.
+- No calculator or optimizer was found that models time.
+
+## The three decisions and how we decide them
+
+### 1. Ramp after a reset (throughput)
+
+**Rule:** in each tick, keep buying until nothing in a category is affordable, with a cap of N purchases per
+frame so a frame never stalls. Cash upgrades go through the game's own "buy all" call. The tick runs every frame
+while something is affordable, and every 0.25 s otherwise.
+
+**Measure:** the time from reset until income is back at the pre-reset level, with AC.Auto 0.2 (baseline) and
+with the new rule. Also "idle cash": how long affordable purchases waited.
+
+### 2. Angel upgrades (what to spend)
+
+Phase 3a starts with Eren's idea: press the game's own "buy safe angel upgrades" once after every reset, and
+again whenever the angel count changes. It is cheap and uses the game's own code. Because the safe button keeps
+spending under 1%, it can hardly hurt.
+
+Phase 3b checks whether to spend more. The question for one upgrade, with A angels on hand, cost c and profit
+multiplier g: does buying it end the run with **more angels on hand**?
+
+- Without it: `A + P`.
+- With it: `A − c + P'`, where P' is the pending angels with the run's earnings scaled by
+  `g × (1 + (A−c)b) / (1 + Ab)`.
+- Pending angels grow with the square root of run earnings while the run dominates lifetime cash, so earnings
+  ×k give about √k as many pending angels.
+- Example: a ×3 upgrade costing 30% of angels, in a run that doubles the angels (P = A). Earnings scale by
+  3 × 0.7 = 2.1, so P' ≈ 1.45 P, and the run ends with 0.7A + 1.45A = 2.15A instead of 2A. It is worth buying.
+
+This rule goes in AC.Logic with tests. It needs the real angel-upgrade table (cost, target, effect, intensity),
+which the probe dumps (phase 1). Effectiveness upgrades change `b` instead of profit, and the same rule covers
+them with `g = (1 + A_after × b') / (1 + A_after × b)`.
+
+### 3. When to reset (timing)
+
+Let `M = 1 + Ab` be the multiplier now, `M' = 1 + (A + P(t))b` after a reset, and t the time since the last
+reset, ramp included. What compounds is the multiplier, so the target is to maximise the **growth rate of
+ln M over time**:
+
+`R(t) = ln(M'(t) / M) / t`, and reset when R(t) has passed its peak.
+
+- R rises while the run is still cheap to extend, peaks, then falls as P(t) grows like √earnings. The peak is
+  the reset point.
+- A faster ramp (decision 1) shortens the "dead" part of t, so the peak and reset come earlier. The rule adapts
+  by itself.
+- The doubling rule `P ≥ A` is one fixed point on this curve. The probe logs R(t) during real runs, and we
+  compare where the doubling rule and the peak fall, and how many angels per hour each gives.
+
+**Guards:**
+- At least G pending angels, and at least one minute of run.
+- A peak only counts once R has dropped for a sustained window (e.g. 30 s), so noise does not trigger a reset.
+- Never during an event, a popup or an ad flow.
+- Reset only through the game's plain claim path (`adBoosted: false`). No ads and no boost tokens.
+- Dry run first: the Auto tab shows "would reset now (+P angels, R peaked X s ago)" before AC.Auto may reset.
+
+## Phases (one PR each, in this order)
+
+| # | What | Output |
+|---|---|---|
+| 1 | **Probe** (read-only): once a second it writes a CSV row: real time, run time, cash, income/s, lifetime cash, angels, pending, R(t), and the purchase count. It also dumps the angel-upgrade table and the business definitions once per planet load. | `BepInEx/AC.Auto/probe-*.csv` and `angel-upgrades-*.json`. Measurement only. |
+| 2 | **Baseline run.** Eren does the first reset by hand with the game's button (+8,013 angels) while the probe runs, and AC.Auto 0.2 plays the ramp. | Measured ramp time, R(t) curve, idle cash |
+| 3 | **Fast ramp** (AC.Auto 0.3): the drain loop from decision 1. | The ramp re-measured and compared with phase 2 |
+| 4 | **Angel upgrades**: (a) the game's safe button after each reset; (b) the end-of-run rule from decision 2, if the dumped table shows it beats (a) | AC.Logic rule plus tests, toggles |
+| 5 | **Auto reset**: the R(t) peak rule with guards, dry run first, then live | Toggle, off by default |
+| 6 | Optional **simulator** in AC.Logic, calibrated with the probe data, to compare policies in seconds instead of hours | Only if phases 2-5 leave a real question |
+
+Each phase passes the usual gates: tests first for AC.Logic, Stryker at 100%, review, an in-game check, and a
+save backup before anything that writes game state.
+
+## Risks
+
+| Risk | Handling |
+|---|---|
+| A reset is irreversible | Eren does the first one by hand. Auto reset is off by default and starts in dry run. The registry is backed up before every test session. |
+| A wrong angel spend loses angels for good | 4a only spends under 1%. 4b is checked against the dump and tested before it spends anything. |
+| Popups (celebration, ad offer, offline earnings) after a reset block the UI | The probe logs them; auto reset waits until no popup is open |
+| Offline time: nothing runs while the game is closed | Out of scope. The game keeps its own offline earnings. |
+| Events have their own angels | Earth (and later Moon/Mars) first. Events stay manual until the planet loop works. |
+
+## Questions for Eren
+
+1. Order: probe first, then the first reset by hand with the probe running (recommended, because it gives the
+   baseline ramp)? Or reset right now and skip the baseline?
+2. Ad-boosted angels: never (recommended: the plain claim only).
+3. Once auto reset is trusted, may it reset while you are away from the PC?
