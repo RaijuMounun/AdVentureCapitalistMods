@@ -173,7 +173,9 @@ Eren (2026-12-18): the baseline's 12 s is itself slowed down by the 0.25 s tick,
 
 - **Live, every frame:** each category calls its buy step again and again until nothing is affordable, through
   `FrameBudget` in AC.Logic. The budget is at most 50 purchases or 3 ms per frame, shared by all categories.
-  Order: Run, Managers, Upgrades, Businesses.
+  Order: Run, Managers, Upgrades, Businesses; at most 20 per category per frame, so the later ones always get a
+  share. Live, business starts are not logged (they repeat every cycle).
+- Known limit: the game's "buy all" also buys upgrades that are on the 10 s failure cooldown.
 - **Dry run** keeps one decision per category every 0.25 s.
 - **Separate pending slots:** each async category (managers, upgrades) waits only for its own last purchase.
   A purchase whose task is already done (the usual case for cash) lets the frame go on.

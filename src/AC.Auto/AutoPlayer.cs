@@ -116,7 +116,8 @@ namespace AC.Auto
                 if (dryRun)
                     action(category);
                 else
-                    frame.Drain(() => action(category), () => clock.Elapsed.TotalMilliseconds);
+                    // At most 20 per category, so the later categories always get part of the frame (PR 14 review).
+                    frame.Drain(() => action(category), () => clock.Elapsed.TotalMilliseconds, maxThisCall: 20);
                 streak.Record(true);
             }
             catch (Exception e)
@@ -157,8 +158,11 @@ namespace AC.Auto
             Next[category] = idle.Count > 0 ? "start " + string.Join(", ", idle.Select(m => Name(m.Definition.ID))) : "nothing idle";
             foreach (GeneratorModel m in idle)
             {
-                Record(category, "start " + Name(m.Definition.ID));
-                if (!AutoPlugin.DryRun.Value)
+                // Live, starts repeat every cycle (every frame for fast businesses): they would push the real
+                // purchases out of the log and the probe's action count, so only dry run logs them (PR 14 review).
+                if (AutoPlugin.DryRun.Value)
+                    Record(category, "start " + Name(m.Definition.ID));
+                else
                     GameHooks.Run(m);
             }
             return false; // every idle business is started at once
