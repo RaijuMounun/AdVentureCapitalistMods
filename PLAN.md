@@ -21,5 +21,6 @@ After each step give Eren a short summary and get approval before the next one.
    auto reset. Eren's priority, approved 2026-12-18. Phases 1 (probe), 2 (baseline), 3 (fast ramp), 4a (safe angel buy), 4b (angel spend rule) and 5 (auto reset) done. Phase 6 (simulator) only if a real question is left.
 4. Goals: done (spec 006, AC.Auto 0.9.0): finished goals are claimed on planets and events. Next, if wanted:
    rank-up (the level-up screen and ladder rewards), and the "collect free tokens" goal.
-5. Mini game bots: play the game's mini games automatically (Adventures → Mini Oyunlar). After 005. Its own spec.
+5. Mini game bots: lemonade stand done (spec 007, AC.Auto 0.11.0), with event tasks and free tokens. Next:
+   Business Blocks (Eren: the opponents are bots), its own spec after a code check.
 6. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).
