@@ -17,19 +17,29 @@ namespace AC.Auto
     /// </summary>
     internal sealed class LemonadeBot
     {
-        private static readonly AccessTools.FieldRef<LemonadeStandFruitView, bool> SlicedField =
-            AccessTools.FieldRefAccess<LemonadeStandFruitView, bool>("isSliced");
+        /// <summary>
+        /// Reflection on the game's private members, built on first use inside Tick: if an update renames one,
+        /// the error lands in Update's catch and turns only the bot off (PR 22 review).
+        /// </summary>
+        private static class Refs
+        {
+            internal static readonly AccessTools.FieldRef<LemonadeStandFruitView, bool> SlicedField =
+                AccessTools.FieldRefAccess<LemonadeStandFruitView, bool>("isSliced");
 
-        private static readonly AccessTools.FieldRef<LemonadeStandFruitView, Collider> ColliderField =
-            AccessTools.FieldRefAccess<LemonadeStandFruitView, Collider>("fruitCollider");
+            internal static readonly AccessTools.FieldRef<LemonadeStandFruitView, Collider> ColliderField =
+                AccessTools.FieldRefAccess<LemonadeStandFruitView, Collider>("fruitCollider");
 
-        private static readonly AccessTools.FieldRef<LemonadeStandSliceView, Camera> CameraField =
-            AccessTools.FieldRefAccess<LemonadeStandSliceView, Camera>("cameraFor3D");
+            internal static readonly AccessTools.FieldRef<LemonadeStandSliceView, Camera> CameraField =
+                AccessTools.FieldRefAccess<LemonadeStandSliceView, Camera>("cameraFor3D");
 
-        private static readonly AccessTools.FieldRef<MinigameListAndActivationService, MinigameHomeScreenConfig> ConfigField =
-            AccessTools.FieldRefAccess<MinigameListAndActivationService, MinigameHomeScreenConfig>("config");
+            internal static readonly AccessTools.FieldRef<MinigameListAndActivationService, MinigameHomeScreenConfig> ConfigField =
+                AccessTools.FieldRefAccess<MinigameListAndActivationService, MinigameHomeScreenConfig>("config");
 
-        private static readonly MethodInfo SliceMethod = AccessTools.Method(typeof(LemonadeStandFruitView), "SliceFruit");
+            internal static readonly MethodInfo SliceMethod = AccessTools.Method(typeof(LemonadeStandFruitView), "SliceFruit");
+
+            internal static readonly AccessTools.FieldRef<MinigameListAndActivationService, bool> SetUpField =
+                AccessTools.FieldRefAccess<MinigameListAndActivationService, bool>("isSetUp");
+        }
 
         private readonly ActionLog log;
         private readonly RefreshGate tokenGate = new RefreshGate(1);
@@ -38,6 +48,7 @@ namespace AC.Auto
         private int sliced;
         private int bombsSkipped;
         private bool wasActive;
+        private LemonadeStandSliceView? sliceView;
 
         internal string Status { get; private set; } = "off";
 
@@ -67,16 +78,18 @@ namespace AC.Auto
             {
                 sliced = 0;
                 bombsSkipped = 0;
+                sliceView = null;
                 loggedFruit.Clear();
             }
             wasActive = true;
 
-            var sliceView = UnityEngine.Object.FindObjectOfType<LemonadeStandSliceView>();
-            Camera? camera = sliceView != null ? CameraField(sliceView) : null;
+            if (sliceView == null)
+                sliceView = UnityEngine.Object.FindObjectOfType<LemonadeStandSliceView>();
+            Camera? camera = sliceView != null ? Refs.CameraField(sliceView) : null;
             foreach (var fruit in UnityEngine.Object.FindObjectsOfType<LemonadeStandFruitView>())
             {
-                bool isSliced = SlicedField(fruit);
-                var collider = ColliderField(fruit);
+                bool isSliced = Refs.SlicedField(fruit);
+                var collider = Refs.ColliderField(fruit);
                 bool colliderOn = collider != null && collider.enabled;
                 bool onScreen = true;
                 if (camera != null)
@@ -107,7 +120,7 @@ namespace AC.Auto
         {
             float angle = (float)(random.NextDouble() * Math.PI * 2);
             var direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0);
-            SliceMethod.Invoke(fruit, new object[]
+            Refs.SliceMethod.Invoke(fruit, new object[]
             {
                 direction, 1f, fruit.transform.position,
                 view != null ? view.SliceForceMultiplier : 5f,
@@ -117,18 +130,21 @@ namespace AC.Auto
             });
         }
 
-        /// <summary>The free claim only (not the ad one), and only within the token maximum (else the game opens a popup).</summary>
+        /// <summary>
+        /// The free claim only (not the ad one), within the token maximum (else the game opens a popup). Live even
+        /// with the lemonade dry run on: that one covers slicing; the global dry run stops this too.
+        /// </summary>
         private void ClaimFreeTokens()
         {
             var minigames = GameHooks.Minigames;
             if (minigames == null || AutoPlugin.DryRun.Value)
                 return;
-            var config = ConfigField(minigames);
+            var config = Refs.ConfigField(minigames);
             if (config == null || minigames.MinigameCurrencyModel == null)
                 return;
             double tokens = minigames.MinigameCurrencyModel.Current.Value.ToDouble();
             double amount = config.FreeReward.Amount.ToDouble();
-            if (!FruitRules.ShouldClaimFreeTokens(minigames.IsFreeClaimReady.Value, tokens, amount, minigames.MaxMinigameTokens))
+            if (!FruitRules.ShouldClaimFreeTokens(Refs.SetUpField(minigames), minigames.IsFreeClaimReady.Value, tokens, amount, minigames.MaxMinigameTokens))
                 return;
             minigames.ClaimFreeToken();
             log.Add($"{DateTime.Now:HH:mm:ss} claim {amount:0} free mini game tokens");

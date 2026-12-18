@@ -68,7 +68,7 @@ namespace AC.Auto
             ResetWindowSeconds = Config.Bind("Reset", "WindowSeconds", 5f, "... and the peak this many real seconds ago.");
             ClaimGoals = Config.Bind("Auto", "ClaimGoals", false, "Claim finished goals (spec 006). Goals with a chest reward are left for you.");
             PlayLemonade = Config.Bind("Minigames", "PlayLemonade", false, "Play a lemonade stand round you started (slices fruit, never bombs) and claim the free tokens (spec 007).");
-            LemonadeDryRun = Config.Bind("Minigames", "LemonadeDryRun", true, "Only log \"would slice\"; turn off to let the bot slice.");
+            LemonadeDryRun = Config.Bind("Minigames", "LemonadeDryRun", true, "Only log \"would slice\"; turn off to let the bot slice. The free token claim stays live (the global DryRun stops it).");
             SpendPercent = Config.Bind("Auto", "SpendPercent", 100f, "A purchase may cost at most this % of cash (1-100).");
             RunOnEvents = Config.Bind("Auto", "RunOnEvents", false, "Also play event planets. Off: AC.Auto pauses while an event is open.");
             ProbeEnabled = Config.Bind("Probe", "Enabled", true, "Spec 005 measurement: CSV row a second and upgrade tables in BepInEx/AC.Auto. Read-only.");

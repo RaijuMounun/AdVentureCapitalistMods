@@ -36,5 +36,9 @@ public class FruitRulesTests
     [InlineData(true, 4, 2, 5, false)]
     [InlineData(false, 0, 1, 5, false)]
     public void FreeTokens(bool ready, double tokens, double amount, double max, bool claim)
-        => Assert.Equal(claim, FruitRules.ShouldClaimFreeTokens(ready, tokens, amount, max));
+        => Assert.Equal(claim, FruitRules.ShouldClaimFreeTokens(true, ready, tokens, amount, max));
+
+    // PR 22 review: IsFreeClaimReady starts true and the saved cooldown is applied only in EndUISetup (isSetUp).
+    [Fact]
+    public void FreeTokens_NotBeforeTheTimerIsLoaded() => Assert.False(FruitRules.ShouldClaimFreeTokens(false, true, 0, 1, 5));
 }

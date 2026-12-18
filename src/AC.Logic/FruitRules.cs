@@ -19,9 +19,10 @@ namespace AC.Logic
 
         /// <summary>
         /// Press the free token claim only when it is ready and the tokens stay within the maximum
-        /// (above it the game opens a "too many tokens" popup instead).
+        /// (above it the game opens a "too many tokens" popup instead), and only once the service has applied the
+        /// saved cooldown (isSetUp): until then IsFreeClaimReady reads true by default (PR 22 review).
         /// </summary>
-        public static bool ShouldClaimFreeTokens(bool ready, double tokens, double amount, double max) =>
-            ready && tokens + amount <= max;
+        public static bool ShouldClaimFreeTokens(bool setUp, bool ready, double tokens, double amount, double max) =>
+            setUp && ready && tokens + amount <= max;
     }
 }
