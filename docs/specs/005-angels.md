@@ -331,6 +331,17 @@ Checked in game (2026-12-19, Earth, AC.Speed as Eren had it):
 - The minimum run time now decides many resets. Whether a lower minimum pays is a later tuning question
   (phase 6 or a config change), not a bug.
 
+## Fixes after phase 5 (2026-12-19, found by Eren in game)
+
+- **Businesses stopped buying late in a run.** The scans of the categories before them (run, managers, cash
+  upgrades) used up the 3 ms frame budget, so "buy businesses", last in the frame, was never called; turning
+  cash upgrades off freed the time. `FrameBudget.Frame.Drain` now gives every category its first call whatever
+  the time (the purchase cap still holds); the time cap only limits repeats.
+- **Auto reset stuck after a big reset.** The game froze for over 2 s, and the 2 s gap check marked the next run's
+  start as unknown, so the doubling rule waited for pending ≥ angels. The gap is now 30 s, and turning the row
+  off, pausing on an event, or turning AC.Auto off clears the run directly.
+- **Auto reset on events**: Eren wants it there too. The toggle is now in the menu ("Auto reset on events too").
+
 ## Risks
 
 | Risk | Handling |
