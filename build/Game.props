@@ -1,0 +1,28 @@
+<Project>
+  <!-- Imported by plugin projects only. Personal override: GamePath.props.user (gitignored) at the repo root. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\GamePath.props.user" Condition="Exists('$(MSBuildThisFileDirectory)..\GamePath.props.user')" />
+
+  <PropertyGroup>
+    <GamePath Condition="'$(GamePath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\AdVenture Capitalist</GamePath>
+    <ManagedDir>$(GamePath)\adventure-capitalist_Data\Managed</ManagedDir>
+    <BepInExCoreDir>$(GamePath)\BepInEx\core</BepInExCoreDir>
+    <PluginsDir>$(GamePath)\BepInEx\plugins</PluginsDir>
+    <CopyToGame Condition="'$(CopyToGame)' == ''">false</CopyToGame>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx" HintPath="$(BepInExCoreDir)\BepInEx.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(BepInExCoreDir)\0Harmony.dll" Private="false" />
+    <!-- Game and engine assemblies by path. Game types pull in interfaces from many HyperDrive DLLs, so take them all. -->
+    <Reference Include="$(ManagedDir)\Assembly-CSharp.dll;$(ManagedDir)\UnityEngine.dll;$(ManagedDir)\UnityEngine.*Module.dll;$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\HyperDrive*.dll;$(ManagedDir)\Hyperdrive*.dll;$(ManagedDir)\HHLogger*.dll;$(ManagedDir)\e.Injectors.Runtime.Runtime.dll;$(ManagedDir)\UniRx.dll;$(ManagedDir)\UniTask.dll;$(ManagedDir)\BigMath.Runtime.dll;$(ManagedDir)\Newtonsoft.Json.dll;$(ManagedDir)\PlayFab.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Copies this plugin and its own dependencies (e.g. AC.Logic.dll) into BepInEx/plugins/<ProjectName>/. -->
+  <Target Name="CopyPluginToGame" AfterTargets="Build" Condition="'$(CopyToGame)' == 'true'">
+    <ItemGroup>
+      <PluginFiles Include="$(OutDir)*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginFiles)" DestinationFolder="$(PluginsDir)\$(ProjectName)" />
+    <Message Importance="high" Text="Copied @(PluginFiles->'%(Filename)%(Extension)') to $(PluginsDir)\$(ProjectName)" />
+  </Target>
+</Project>

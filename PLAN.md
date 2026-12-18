@@ -10,6 +10,6 @@ After each step give Eren a short summary and get approval before the next one.
 
 ## Next
 
-1. Spec 001: step 0 done (BepInEx and UnityExplorer verified, save and time found, backup made). Next: find the
-   service instances in UnityExplorer, then AC.Core (menu, state tab, dump), AC.Logic with tests and CI.
+1. Spec 001: AC.Core 0.1.0 implemented (menu, state tab, dump), AC.Logic with tests, CI with Stryker. Waiting for
+   Eren's in-game check of the remaining criteria, and for the progress rollback question (`docs/game-internals.md`).
 2. Spec 002: speed. Spec 003: early automation.

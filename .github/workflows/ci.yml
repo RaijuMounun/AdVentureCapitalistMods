@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# AC.Core needs the game's DLLs, so CI builds and tests only the game-independent AC.Logic.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/AC.Logic.Tests
+
+  mutants:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      # Mutates only code changed against the PR base; fails if any mutant survives (break threshold 100).
+      - run: dotnet stryker --since:origin/${{ github.base_ref }}
+        working-directory: tests/AC.Logic.Tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: tests/AC.Logic.Tests/StrykerOutput/**/reports/

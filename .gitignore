@@ -9,3 +9,6 @@ dist/
 # Never commit game saves or dumps
 *.sav
 dump-*.json
+
+# Mutation testing reports
+StrykerOutput/

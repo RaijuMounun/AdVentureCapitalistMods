@@ -1,0 +1,7 @@
+{
+  "stryker-config": {
+    "project": "AC.Logic.csproj",
+    "reporters": ["progress", "cleartext", "html"],
+    "thresholds": { "high": 100, "low": 100, "break": 100 }
+  }
+}

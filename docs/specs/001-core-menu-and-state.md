@@ -1,9 +1,7 @@
 # Spec 001: Core, menu and state reader (v0.1)
 
-Status: approved 2026-12-18. Step 0 mostly done 2026-12-18 (see `docs/game-internals.md`); code not started.
-Still open from step 0.4, to settle at the start of implementation with UnityExplorer: how to reach the
-service instances (`GeneratorService`, `InventoryService`) at runtime, where the current planet is held, and
-whether legacy `Input` works.
+Status: approved 2026-12-18. Implemented (AC.Core 0.1.0); criteria 1, 2, 4, 5 checked at runtime, 3, 6, 7, 8 wait
+for Eren. Open questions from step 0.4 answered in `docs/game-internals.md`, "Runtime findings".
 
 ## Goal
 
@@ -51,7 +49,8 @@ If BepInEx fails to load, stop and report; fallback is the next BepInEx 5 releas
    - Refreshes at most 4 times a second.
 4. **Dump (F9)**: serialize the game's own save model with the game's own `Newtonsoft.Json` settings (same path as
    the save system), wrap it with a `meta` block, write
-   `<GamePath>/BepInEx/AC.Core/dump-<yyyyMMdd-HHmmss>.json`, log the path and size.
+   `<GamePath>/BepInEx/AC.Core/dump-<yyyyMMdd-HHmmss-fff>.json`, log the path and size. The game's base64 zlib
+   payloads are decoded recursively so the dump is plain JSON.
 5. Before the save is loaded, the State tab shows "waiting for save" and F9 logs a warning and does nothing.
 6. Every exception is caught and logged with the failing step. The game keeps running.
 

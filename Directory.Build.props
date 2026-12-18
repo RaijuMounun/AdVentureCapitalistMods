@@ -1,0 +1,11 @@
+<Project>
+  <!-- Settings shared by every project. Game references live in build/Game.props (plugins only),
+       so AC.Logic and its tests build in CI without the game. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>
