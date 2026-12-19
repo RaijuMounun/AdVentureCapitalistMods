@@ -17,6 +17,10 @@ public class TimeFormatTests
     [InlineData(86399, "23h 59m")]
     [InlineData(86400, "1d 00h")]
     [InlineData(90061, "1d 01h")]
+    // 1000 days and more in scientific notation (spec 009): "2.66e36d", not "2.62512583543559E+36d".
+    [InlineData(86313600, "999d 00h")]
+    [InlineData(86400000, "1.00e3d")]
+    [InlineData(2.3e41, "2.66e36d")]
     public void Formats(double seconds, string expected) => Assert.Equal(expected, TimeFormat.Short(seconds));
 
     [Fact] public void Null_IsNever() => Assert.Equal("never", TimeFormat.Short(null));

@@ -281,8 +281,8 @@ namespace AC.Auto
             if (!due)
                 return false;
             string what = startKnown
-                ? $"reset now: +{NumberFormat.Convert(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago"
-                : $"reset now: +{NumberFormat.Convert(pendingBig)} angels, pending >= angels (run start unknown)";
+                ? $"reset now: +{Num.Of(pendingBig)} angels, R peaked {runSeconds - resetTimer.PeakSecond:0}s ago"
+                : $"reset now: +{Num.Of(pendingBig)} angels, pending >= angels (run start unknown)";
             if (AutoPlugin.DryRun.Value || AutoPlugin.ResetDryRun.Value)
             {
                 // Once per run: the condition stays true and the text changes every second (PR 17 review).
@@ -362,7 +362,7 @@ namespace AC.Auto
 
         private static string Name(string id) => GameIds.ShortName(id);
 
-        private static string Money(BigDouble value) => "$" + NumberFormat.Convert(value);
+        private static string Money(BigDouble value) => "$" + Num.Of(value);
 
         private void Record(Category category, string what)
         {
@@ -471,7 +471,7 @@ namespace AC.Auto
 
             var (count, cost) = SafeAngel.Plan(unowned.Select(u => u.UpgradeCost.Amount.ToDouble()).ToList(), angels);
             var (managerCount, managerCost) = SafeAngel.Plan(managers.Select(m => m.Cost.Amount.ToDouble()).ToList(), angels);
-            string plan = $"{count} upgrades for {NumberFormat.Convert(cost)} angels, {managerCount} angel managers for {NumberFormat.Convert(managerCost)}";
+            string plan = $"{count} upgrades for {Num.Of(cost)} angels, {managerCount} angel managers for {Num.Of(managerCost)}";
             if (count == 0 && managerCount == 0)
             {
                 Next[category] = "nothing within 1% of angels";
@@ -491,7 +491,7 @@ namespace AC.Auto
             {
                 int before = service.OwnedUpgrades.Count;
                 service.QuickBuyUpgradeService.PurchaseAllAvailableUpgradesOfCurrency(angelId);
-                Record(category, $"buy {service.OwnedUpgrades.Count - before} angel upgrades (game's safe buy) for {NumberFormat.Convert(cost)} angels");
+                Record(category, $"buy {service.OwnedUpgrades.Count - before} angel upgrades (game's safe buy) for {Num.Of(cost)} angels");
             }
             else if (count > 0)
             {
@@ -510,7 +510,7 @@ namespace AC.Auto
                     bought++;
                 }
                 safeAngelQueue.Start(Array.Empty<string>());
-                Record(category, $"buy {bought} angel upgrades (safe, 1%) for {NumberFormat.Convert(cost)} angels");
+                Record(category, $"buy {bought} angel upgrades (safe, 1%) for {Num.Of(cost)} angels");
                 AutoPlugin.Log.LogInfo($"AC.Auto bought {bought} safe angel upgrades");
             }
             if (managerCount > 0)
@@ -539,7 +539,7 @@ namespace AC.Auto
                 if (task.Result.Status != TaskResultStatus.Success)
                     break;
                 bought++;
-                Record(category, $"buy {Name(model.ID)} for {NumberFormat.Convert(model.Cost.Amount)} angels");
+                Record(category, $"buy {Name(model.ID)} for {Num.Of(model.Cost.Amount)} angels");
             }
             if (bought > 0)
             {
@@ -610,7 +610,7 @@ namespace AC.Auto
             }
             double cost = plan.Sum(s => s.Cost);
             double gain = plan.Sum(s => s.Gain);
-            string summary = $"{plan.Count} for {NumberFormat.Convert(cost)} angels, +{NumberFormat.Convert(gain)} at run end";
+            string summary = $"{plan.Count} for {Num.Of(cost)} angels, +{Num.Of(gain)} at run end";
             Next[category] = summary + " (once per run)";
             if (AutoPlugin.DryRun.Value)
             {
@@ -627,10 +627,10 @@ namespace AC.Auto
                 if (!GameHooks.BuyWithAngels(service, model))
                     break;
                 bought++;
-                Record(category, $"buy {Name(step.Id)} for {NumberFormat.Convert(step.Cost)} angels (+{NumberFormat.Convert(step.Gain)} at run end)");
+                Record(category, $"buy {Name(step.Id)} for {Num.Of(step.Cost)} angels (+{Num.Of(step.Gain)} at run end)");
             }
             smartDoneStatus = $"done for this run: bought {bought} of {plan.Count}";
-            AutoPlugin.Log.LogInfo($"AC.Auto smart angel spend: bought {bought} of {plan.Count} for {NumberFormat.Convert(cost)} angels");
+            AutoPlugin.Log.LogInfo($"AC.Auto smart angel spend: bought {bought} of {plan.Count} for {Num.Of(cost)} angels");
             Next[category] = smartDoneStatus;
             return false;
         }
