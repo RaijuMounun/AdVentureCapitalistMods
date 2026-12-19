@@ -127,7 +127,7 @@ reg export "HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!" "$HOME\Documents\
 ```
 
 To restore it, close the game and double-click the `.reg` file. The game also keeps a cloud copy of the save
-(PlayFab) and uploads local changes to it, so a restored local save can be overwritten by a newer cloud copy. Always close the game through its own exit or
+(PlayFab) and uploads local changes to it; the `.reg` file restores only the local copy. Always close the game through its own exit or
 Alt+F4: killing the process can lose the save.
 
 ## Configuration
