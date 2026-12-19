@@ -3,6 +3,7 @@ using AdScaff.Minigames;
 using AC.Core;
 using IdleEngine.TaskBasedEvents;
 using Scaffold.Goals;
+using Scaffold.Consumables;
 using HyperDrive.GrantRewards;
 using System;
 using System.Collections.Generic;
@@ -81,6 +82,7 @@ namespace AC.Auto
         internal static ManagerService Managers => Field<ManagerService>("managerService");
 
         internal static BaseGoalService? PlanetGoals { get; set; }
+        internal static ConsumableService? Consumables { get; set; }
         internal static BaseGoalService? EventGoals { get; set; }
 
         /// <summary>The event's task service (spec 007 part A); rebuilt per event planet, the latest wins.</summary>
@@ -183,6 +185,17 @@ namespace AC.Auto
             else
                 GameHooks.PlanetGoals = __instance;
             AutoPlugin.Log.LogInfo($"Captured {__instance.GetType().Name}");
+        }
+    }
+
+    /// <summary>Spec 010: re-initialised on every planet switch; the latest one belongs to the active planet.</summary>
+    [HarmonyPatch(typeof(ConsumableService), nameof(ConsumableService.Init))]
+    internal static class CaptureConsumableService
+    {
+        private static void Postfix(ConsumableService __instance)
+        {
+            GameHooks.Consumables = __instance;
+            AutoPlugin.Log.LogInfo("Captured ConsumableService");
         }
     }
 

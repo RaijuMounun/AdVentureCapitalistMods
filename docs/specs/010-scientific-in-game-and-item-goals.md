@@ -1,6 +1,6 @@
 # 010: Scientific numbers in the game, and item goals
 
-Status: approved by Eren (2026-12-19). Part A done in AC.Core 0.3.0; part B in progress.
+Status: approved by Eren (2026-12-19). Part A done in AC.Core 0.3.0; part B in AC.Auto 0.14.0.
 
 Two small features Eren asked for together (2026-12-19):
 
@@ -92,6 +92,17 @@ plain number. Above it they build the name from a table of "-illion" words. The 
   the running juicer.
 - The time warp and juicer celebration screens open as when Eren presses the button. The bot does not close them;
   they are harmless.
+
+### Implementation notes (AC.Auto 0.14.0)
+
+- `AC.Logic/ItemGoals.cs` (tests, Stryker 100%): family of a consumable, never-used ones, the game's "counts for
+  the goal" rule, the least valuable pick.
+- `AutoPlayer.UseItemForGoal`, category `ItemGoals`, in the decision gate with its own 1 s gate.
+  `ConsumableService` is captured on `Init` (the latest is the active planet's).
+- Extra guard found while building it: the goal counts only on its own planet
+  (`Condition.CheckCurrentPlanetLocation`), so an item is never used on another planet.
+- In game (2026-12-19): the row runs and shows "no item goal" (none was active). **Not yet seen:** an actual use;
+  to be checked when a time warp or juicer goal comes up.
 
 ## Out of scope
 

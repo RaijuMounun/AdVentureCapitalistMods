@@ -7,7 +7,8 @@ After each step give Eren a short summary and get approval before the next one.
 - Facts verified on Eren's machine (`docs/game-internals.md`), web research (`docs/research/`).
 - Loader decision: BepInEx 5 x86 (`CLAUDE.md`).
 - Spec 010 part A done 2026-12-19: AC.Core 0.3.0 shows the game's own big numbers in scientific notation (toggle
-  on the State tab). Part B (use an item for item goals) next.
+  on the State tab). Part B (AC.Auto 0.14.0): use the least valuable owned
+  time warp / juicer for an item goal.
 - Spec 009 done 2026-12-19: menu overhaul (AC.Core 0.2.0, AC.Auto 0.12.0, AC.Speed 0.4.0): UI scale, resizable
   window, sections, coloured status lines, summary cards, scientific numbers everywhere, income per business.
 - Spec 002 v0.2 done 2026-12-18: AC.Speed 0.2.0 (short-cycle businesses sped up, FPS limit steps).

@@ -15,7 +15,7 @@ namespace AC.Auto
     public sealed class AutoPlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.auto";
-        public const string Version = "0.13.0";
+        public const string Version = "0.14.0";
 
         internal static ManualLogSource Log = null!;
         internal static ConfigEntry<bool> Enabled = null!;
@@ -31,6 +31,7 @@ namespace AC.Auto
         internal static ConfigEntry<bool> AutoReset = null!;
         internal static ConfigEntry<bool> AutoResetOnEvents = null!;
         internal static ConfigEntry<bool> ClaimGoals = null!;
+        internal static ConfigEntry<bool> UseItemsForGoals = null!;
         internal static ConfigEntry<bool> PlayLemonade = null!;
         internal static ConfigEntry<bool> LemonadeDryRun = null!;
         internal static ConfigEntry<bool> PlayBlocks = null!;
@@ -68,6 +69,7 @@ namespace AC.Auto
             ResetMinPendingRatio = Config.Bind("Reset", "MinPendingRatio", 0.5f, "Never reset with fewer pending angels than this multiple of the angels on hand.");
             ResetDropPercent = Config.Bind("Reset", "DropPercent", 2f, "R(t) must be this % under its peak ...");
             ResetWindowSeconds = Config.Bind("Reset", "WindowSeconds", 5f, "... and the peak this many real seconds ago.");
+            UseItemsForGoals = Config.Bind("Auto", "UseItemsForGoals", false, "For a 'use a time warp / profit juicer' goal, use the least valuable one you own (spec 010).");
             ClaimGoals = Config.Bind("Auto", "ClaimGoals", false, "Claim finished goals (spec 006). Goals with a chest reward are left for you.");
             PlayLemonade = Config.Bind("Minigames", "PlayLemonade", false, "Play a lemonade stand round you started (slices fruit, never bombs) and claim the free tokens (spec 007).");
             PlayBlocks = Config.Bind("Minigames", "PlayBlocks", false, "Play a Business Blocks match you started, only against the game's own bot, never online (spec 008).");
