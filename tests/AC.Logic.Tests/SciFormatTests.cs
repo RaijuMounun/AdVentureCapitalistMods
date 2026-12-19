@@ -3,6 +3,19 @@ using Xunit;
 
 public class SciFormatTests
 {
+    [Fact]
+    public void Components_NumberAndEmptyName()
+    {
+        Assert.Equal(new[] { "3.60e113", "" }, SciFormat.Components(3.6, 113));
+    }
+
+    [Fact]
+    public void Fraction_BothSides()
+    {
+        Assert.Equal("1.20e5/3.40e7", SciFormat.Fraction(1.2, 5, 3.4, 7));
+        Assert.Equal("0/2.50e8", SciFormat.Fraction(0, 0, 2.5, 8));
+    }
+
     [Theory]
     [InlineData(0.0, 0L, "0")]
     [InlineData(5.12, 2L, "512")]

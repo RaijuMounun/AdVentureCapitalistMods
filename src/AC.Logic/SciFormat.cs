@@ -41,6 +41,15 @@ namespace AC.Logic
             return Format(value / Math.Pow(10, e), e);
         }
 
+        /// <summary>
+        /// The game's split form (spec 010): the number, and an empty name line, since "e113" already says the size.
+        /// </summary>
+        public static string[] Components(double mantissa, long exponent) => new[] { Format(mantissa, exponent), "" };
+
+        /// <summary>The game's progress form "12/250 milyon" as "1.20e5/3.40e7" (spec 010).</summary>
+        public static string Fraction(double currentMantissa, long currentExponent, double targetMantissa, long targetExponent) =>
+            Format(currentMantissa, currentExponent) + "/" + Format(targetMantissa, targetExponent);
+
         /// <summary>A business's share of the total income: "25%", "&lt;1%", or "-" with no total.</summary>
         public static string Share(double part, double total)
         {
