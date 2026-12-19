@@ -21,6 +21,9 @@ namespace AC.Core
             public bool Manager;
             public float Progress;
             public string NextIn = "";
+            public double Income;
+            public string IncomeText = "-";
+            public string Share = "-";
         }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
@@ -107,7 +110,39 @@ namespace AC.Core
                     Progress = m.Timer != null ? m.Timer.RatioComplete.Value : 0f,
                     NextIn = TimeFormat.Short(Affordability.SecondsToAfford(cost, cashD, perSecondD)),
                 });
+                if (ModMenu.IsOpen && m.IsAutomated())
+                {
+                    // Unknown (the game changed) stays "-", not a misleading "0/s" (PR 27 review).
+                    if (Income(generators, m) is BigDouble income)
+                    {
+                        rows[rows.Count - 1].Income = income.ToDouble();
+                        rows[rows.Count - 1].IncomeText = Format(income) + "/s";
+                    }
+                }
             }
+
+            step = "income share";
+            double total = 0;
+            foreach (Row r in rows)
+                total += r.Income;
+            foreach (Row r in rows)
+                if (r.IncomeText != "-")
+                    r.Share = SciFormat.Share(r.Income, total);
+        }
+
+        // The game's own per-business figure, the one GetCashPerSecond sums (spec 009, Eren: show what each one earns).
+        private static readonly System.Reflection.MethodInfo? Predict =
+            AccessTools.Method(typeof(GeneratorService), "PredictGeneratorProduction", new[] { typeof(GeneratorModel), typeof(double) });
+
+        private static BigDouble? Income(GeneratorService generators, GeneratorModel m)
+        {
+            if (Predict == null || !(m.CurrentDuration > 0))
+                return null;
+            object? result = Predict.Invoke(generators, new object[] { m, 1.0 });
+            if (result == null)
+                return null;
+            BigDouble perCycle = Traverse.Create(result).Property("AppliedRewardTotal").GetValue<BigDouble>();
+            return perCycle / m.CurrentDuration;
         }
 
         private static readonly AccessTools.FieldRef<BasePrestigeService, ReactiveProperty<BigDouble>> PendingPrestige =
@@ -121,7 +156,7 @@ namespace AC.Core
             return model != null ? model.Current.Value : (BigDouble)0;
         }
 
-        private static string Format(BigDouble value) => NumberFormat.Convert(value);
+        private static string Format(BigDouble value) => Num.Of(value);
 
         public void Draw()
         {
@@ -138,30 +173,37 @@ namespace AC.Core
                 return;
             }
 
-            GUILayout.Label($"Planet: {planet}");
-            GUILayout.Label($"Cash: {cash}   ({cashPerSecond}/s from managed businesses)");
-            GUILayout.Label($"Angels: {angels}   (+{angelsOnReset} on reset)");
-            GUILayout.Space(6);
+            MenuStyle.BeginCard();
+            MenuStyle.Line("Planet", planet);
+            MenuStyle.Line("Cash", $"{cash}   ({cashPerSecond}/s from managed businesses)");
+            MenuStyle.Line("Angels", $"{angels}   (+{angelsOnReset} on reset)");
+            MenuStyle.EndCard();
 
+            if (!MenuStyle.Section("state.businesses", "Businesses"))
+                return;
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Business", GUILayout.Width(170));
-            GUILayout.Label("Owned", GUILayout.Width(70));
-            GUILayout.Label("Mgr", GUILayout.Width(40));
-            GUILayout.Label("Cycle", GUILayout.Width(60));
+            GUILayout.Label("Business", GUILayout.Width(110));
+            GUILayout.Label("Owned", GUILayout.Width(80));
+            GUILayout.Label("Mgr", GUILayout.Width(36));
+            GUILayout.Label("Income", GUILayout.Width(110));
+            GUILayout.Label("Share", GUILayout.Width(50));
+            GUILayout.Label("Cycle", GUILayout.Width(50));
             GUILayout.Label("Next unit in*");
             GUILayout.EndHorizontal();
 
             foreach (Row r in rows)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(r.Id, GUILayout.Width(170));
-                GUILayout.Label(r.Owned, GUILayout.Width(70));
-                GUILayout.Label(r.Manager ? "yes" : "-", GUILayout.Width(40));
-                GUILayout.Label($"{r.Progress * 100f:0}%", GUILayout.Width(60));
+                GUILayout.Label(r.Id, GUILayout.Width(110));
+                GUILayout.Label(r.Owned, GUILayout.Width(80));
+                GUILayout.Label(r.Manager ? "yes" : "-", GUILayout.Width(36));
+                GUILayout.Label(r.IncomeText, GUILayout.Width(110));
+                GUILayout.Label(r.Share, GUILayout.Width(50));
+                GUILayout.Label($"{r.Progress * 100f:0}%", GUILayout.Width(50));
                 GUILayout.Label(r.NextIn);
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Label("* base cost at the managed income rate; ignores discounts.");
+            MenuStyle.Hint("Income: the game's own rate per managed business, before AC.Speed. * base cost at the managed income rate; ignores discounts.");
         }
     }
 }

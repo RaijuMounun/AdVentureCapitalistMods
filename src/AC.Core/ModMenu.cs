@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AC.Logic;
 using UnityEngine;
 
 namespace AC.Core
@@ -19,7 +20,15 @@ namespace AC.Core
 
         /// <summary>True while the menu is shown. Lets other mods skip work nobody can see.</summary>
         public static bool IsOpen => Visible;
-        internal static Rect WindowRect = new Rect(40, 40, 560, 480);
+        internal static Rect WindowRect = new Rect(40, 40, 620, 560);
+
+        /// <summary>UI scale (spec 009), applied with GUI.matrix. WindowRect is in unscaled GUI units.</summary>
+        internal static float Scale = MenuScale.Default;
+
+        private const float GripSize = 18f;
+        private static bool resizing;
+        private static readonly int ResizeHint = "ac-menu-resize".GetHashCode();
+        private static Vector2? pendingSize;
 
         /// <summary>Adds a tab. Tabs appear in registration order.</summary>
         public static void Register(string tab, Action draw)
@@ -32,12 +41,40 @@ namespace AC.Core
         {
             if (!Visible)
             {
+                // A resize cut short by F8 or alt-tab must not keep blocking the game's clicks (PR 27 review).
+                resizing = false;
                 PointerOverMenu = false;
                 return;
             }
 
-            WindowRect = GUI.Window(WindowId, WindowRect, DrawWindow, "AdCap Mods (F8)", WindowStyle());
-            UpdatePointerState();
+            // Read the pointer before the matrix changes: unscaled screen coordinates.
+            Vector2 mouse = Event.current.mousePosition;
+            Scale = MenuScale.Clamp(Scale);
+            var (w, h) = MenuScale.ClampSize(WindowRect.width, WindowRect.height, Screen.width, Screen.height, Scale);
+            WindowRect.width = w;
+            WindowRect.height = h;
+            var (x, y) = MenuScale.ClampPosition(WindowRect.x, WindowRect.y, w, h, Screen.width, Screen.height, Scale);
+            WindowRect.x = x;
+            WindowRect.y = y;
+
+            Matrix4x4 old = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
+            try
+            {
+                WindowRect = GUI.Window(WindowId, WindowRect, DrawWindow, "AdCap Mods (F8)", WindowStyle());
+            }
+            finally
+            {
+                GUI.matrix = old;
+            }
+            if (pendingSize is Vector2 size)
+            {
+                WindowRect.width = size.x;
+                WindowRect.height = size.y;
+                pendingSize = null;
+            }
+            var screenRect = new Rect(WindowRect.x * Scale, WindowRect.y * Scale, WindowRect.width * Scale, WindowRect.height * Scale);
+            PointerOverMenu = screenRect.Contains(mouse) || resizing;
         }
 
         private static GUIStyle? windowStyle;
@@ -90,15 +127,51 @@ namespace AC.Core
                 GUILayout.EndScrollView();
             }
 
-            GUI.DragWindow(new Rect(0, 0, WindowRect.width, TitleBarHeight));
+            // UI scale buttons in the title bar.
+            if (GUI.Button(new Rect(WindowRect.width - 92, 2, 22, 16), "-"))
+                Scale = MenuScale.Step(Scale, -1);
+            GUI.Label(new Rect(WindowRect.width - 68, 1, 44, 18), $"{Scale * 100:0}%");
+            if (GUI.Button(new Rect(WindowRect.width - 26, 2, 22, 16), "+"))
+                Scale = MenuScale.Step(Scale, +1);
+
+            HandleResize();
+            GUI.DragWindow(new Rect(0, 0, WindowRect.width - 96, TitleBarHeight));
+        }
+
+        /// <summary>Drag the bottom-right corner to resize. Mouse coordinates here are window-local and unscaled.</summary>
+        private static void HandleResize()
+        {
+            var grip = new Rect(WindowRect.width - GripSize, WindowRect.height - GripSize, GripSize, GripSize);
+            GUI.Label(grip, "//");
+            Event e = Event.current;
+            // A hinted id stays the same when the tab above draws a different number of controls between frames.
+            int control = GUIUtility.GetControlID(ResizeHint, FocusType.Passive);
+            switch (e.GetTypeForControl(control))
+            {
+                case EventType.MouseDown when grip.Contains(e.mousePosition):
+                    resizing = true;
+                    GUIUtility.hotControl = control;
+                    e.Use();
+                    break;
+                case EventType.MouseDrag when resizing && GUIUtility.hotControl != control:
+                    // Focus lost mid-resize (the grip no longer owns the mouse): stop, so clicks reach the game again.
+                    resizing = false;
+                    break;
+                case EventType.MouseDrag when resizing:
+                    pendingSize = new Vector2(e.mousePosition.x + GripSize / 2, e.mousePosition.y + GripSize / 2);
+                    e.Use();
+                    break;
+                case EventType.MouseUp when resizing:
+                    resizing = false;
+                    if (GUIUtility.hotControl == control)
+                        GUIUtility.hotControl = 0;
+                    e.Use();
+                    break;
+            }
         }
 
         /// <summary>True while the menu is open and the mouse is over it. Read by <see cref="BlockClicksUnderMenu"/>.</summary>
         public static bool PointerOverMenu { get; private set; }
 
-        private static void UpdatePointerState()
-        {
-            PointerOverMenu = Visible && WindowRect.Contains(Event.current.mousePosition);
-        }
     }
 }

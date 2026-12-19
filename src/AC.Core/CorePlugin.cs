@@ -13,7 +13,7 @@ namespace AC.Core
     public sealed class CorePlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.core";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log = null!;
 
@@ -22,6 +22,10 @@ namespace AC.Core
         private ConfigEntry<float> windowX = null!;
         private ConfigEntry<float> windowY = null!;
         private ConfigEntry<string> outputDir = null!;
+        private ConfigEntry<float> windowW = null!;
+        private ConfigEntry<float> windowH = null!;
+        private ConfigEntry<float> uiScale = null!;
+        private ConfigEntry<string> sections = null!;
         private readonly StateTab stateTab = new StateTab();
 
         private void Awake()
@@ -32,6 +36,19 @@ namespace AC.Core
             windowX = Config.Bind("Window", "WindowX", 40f, "Remembered window position.");
             windowY = Config.Bind("Window", "WindowY", 40f, "Remembered window position.");
             outputDir = Config.Bind("Dump", "OutputDir", "", "Empty means BepInEx/AC.Core.");
+            windowW = Config.Bind("Window", "WindowWidth", 620f, "Remembered window size (drag the bottom-right corner).");
+            windowH = Config.Bind("Window", "WindowHeight", 560f, "Remembered window size (drag the bottom-right corner).");
+            uiScale = Config.Bind("Window", "UiScale", AC.Logic.MenuScale.Default, "Menu scale, 0.75 to 2 (the - and + buttons in the title bar).");
+            sections = Config.Bind("Window", "Sections", "", "Which menu sections are open (id:1) or closed (id:0).");
+            ModMenu.WindowRect.width = windowW.Value;
+            ModMenu.WindowRect.height = windowH.Value;
+            ModMenu.Scale = uiScale.Value;
+            foreach (string pair in sections.Value.Split(','))
+            {
+                string[] kv = pair.Split(':');
+                if (kv.Length == 2 && kv[0].Length > 0)
+                    MenuStyle.Open[kv[0]] = kv[1] == "1";
+            }
 
             ModMenu.WindowRect.x = windowX.Value;
             ModMenu.WindowRect.y = windowY.Value;
@@ -73,10 +90,21 @@ namespace AC.Core
 
             ModMenu.Draw();
 
-            if (e.rawType == EventType.MouseUp && (ModMenu.WindowRect.x != windowX.Value || ModMenu.WindowRect.y != windowY.Value))
+            // Window callbacks run after OnGUI, so a change made by a click shows up on a later event. Save on a repaint
+            // with no drag or resize in progress (hotControl 0), so dragging does not write the config every frame.
+            if (e.type == EventType.Repaint && GUIUtility.hotControl == 0)
             {
-                windowX.Value = ModMenu.WindowRect.x;
-                windowY.Value = ModMenu.WindowRect.y;
+                var r = ModMenu.WindowRect;
+                if (r.x != windowX.Value) windowX.Value = r.x;
+                if (r.y != windowY.Value) windowY.Value = r.y;
+                if (r.width != windowW.Value) windowW.Value = r.width;
+                if (r.height != windowH.Value) windowH.Value = r.height;
+                if (ModMenu.Scale != uiScale.Value) uiScale.Value = ModMenu.Scale;
+                if (MenuStyle.OpenChanged)
+                {
+                    MenuStyle.OpenChanged = false;
+                    sections.Value = string.Join(",", System.Linq.Enumerable.Select(MenuStyle.Open, kv => kv.Key + ":" + (kv.Value ? "1" : "0")));
+                }
             }
         }
 
