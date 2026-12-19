@@ -13,7 +13,7 @@ namespace AC.Core
     public sealed class CorePlugin : BaseUnityPlugin
     {
         public const string Guid = "eren.adcap.core";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log = null!;
 
@@ -26,6 +26,7 @@ namespace AC.Core
         private ConfigEntry<float> windowH = null!;
         private ConfigEntry<float> uiScale = null!;
         private ConfigEntry<string> sections = null!;
+        internal static ConfigEntry<bool> ScientificInGame = null!;
         private readonly StateTab stateTab = new StateTab();
 
         private void Awake()
@@ -40,6 +41,9 @@ namespace AC.Core
             windowH = Config.Bind("Window", "WindowHeight", 560f, "Remembered window size (drag the bottom-right corner).");
             uiScale = Config.Bind("Window", "UiScale", AC.Logic.MenuScale.Default, "Menu scale, 0.75 to 2 (the - and + buttons in the title bar).");
             sections = Config.Bind("Window", "Sections", "", "Which menu sections are open (id:1) or closed (id:0).");
+            ScientificInGame = Config.Bind("Numbers", "ScientificInGame", true, "Show the game's own big numbers in scientific notation (3.60e113) instead of named numbers (spec 010).");
+            GameNumbers.Enabled = ScientificInGame.Value;
+            ScientificInGame.SettingChanged += (_, __) => GameNumbers.Enabled = ScientificInGame.Value;
             ModMenu.WindowRect.width = windowW.Value;
             ModMenu.WindowRect.height = windowH.Value;
             ModMenu.Scale = uiScale.Value;

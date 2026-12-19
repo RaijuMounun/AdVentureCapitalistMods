@@ -178,6 +178,10 @@ namespace AC.Core
             MenuStyle.Line("Cash", $"{cash}   ({cashPerSecond}/s from managed businesses)");
             MenuStyle.Line("Angels", $"{angels}   (+{angelsOnReset} on reset)");
             MenuStyle.EndCard();
+            CorePlugin.ScientificInGame.Value = MenuStyle.Toggle(CorePlugin.ScientificInGame.Value,
+                "Scientific numbers in the game (3.60e113 instead of names)");
+            if (GameNumbers.Failed)
+                MenuStyle.Status("off after an error until the next launch (see the log)", AC.Logic.Tone.Error);
 
             if (!MenuStyle.Section("state.businesses", "Businesses"))
                 return;

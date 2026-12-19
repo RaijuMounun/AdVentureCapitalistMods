@@ -4,6 +4,40 @@ using Xunit;
 public class SciFormatTests
 {
     [Theory]
+    [InlineData(9.99999, 5L, 999999.0, false)]  // CareerStats passes 999999: equal is not "below"
+    [InlineData(9.0, 5L, 1000000.0, true)]
+    [InlineData(1.0, 6L, 1000000.0, false)]
+    [InlineData(1.0, 400L, 1000000.0, false)]   // past double's range
+    [InlineData(-5.0, 300L, 1000000.0, true)]
+    [InlineData(-1.0, 400L, 1000000.0, true)]
+    public void GameKeeps_BelowTheLimit(double m, long e, double limit, bool keeps) =>
+        Assert.Equal(keeps, SciFormat.GameKeeps(m, e, limit, atLimitToo: false));
+
+    [Fact]
+    public void GameKeeps_Boundaries()
+    {
+        Assert.False(SciFormat.GameKeeps(1, 6, 1000000, atLimitToo: false));   // Convert: unformatted < limit
+        Assert.True(SciFormat.GameKeeps(1, 6, 1000000, atLimitToo: true));     // Fraction: !(target > limit)
+        Assert.True(SciFormat.GameKeeps(9.99, 5, 1000000, atLimitToo: false));
+        Assert.False(SciFormat.GameKeeps(1.01, 6, 1000000, atLimitToo: true));
+        Assert.False(SciFormat.GameKeeps(1, 400, 1000000, atLimitToo: true));
+        Assert.True(SciFormat.GameKeeps(-1, 400, 1000000, atLimitToo: false));
+    }
+
+    [Fact]
+    public void Components_NumberAndEmptyName()
+    {
+        Assert.Equal(new[] { "3.60e113", "" }, SciFormat.Components(3.6, 113));
+    }
+
+    [Fact]
+    public void Fraction_BothSides()
+    {
+        Assert.Equal("1.20e5/3.40e7", SciFormat.Fraction(1.2, 5, 3.4, 7));
+        Assert.Equal("0/2.50e8", SciFormat.Fraction(0, 0, 2.5, 8));
+    }
+
+    [Theory]
     [InlineData(0.0, 0L, "0")]
     [InlineData(5.12, 2L, "512")]
     [InlineData(1.25, 1L, "12.5")]

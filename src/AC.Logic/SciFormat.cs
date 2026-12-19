@@ -41,6 +41,32 @@ namespace AC.Logic
             return Format(value / Math.Pow(10, e), e);
         }
 
+        /// <summary>
+        /// True when the game prints this amount as a plain number, so its own code should run (spec 010, PR 29
+        /// review): NumberFormat.Convert* keep values below <paramref name="limit"/>; ConvertFractionalExpression
+        /// also keeps a target equal to it (<paramref name="atLimitToo"/>).
+        /// </summary>
+        public static bool GameKeeps(double mantissa, long exponent, double limit, bool atLimitToo)
+        {
+            // Stryker disable once Equality : equivalent, zero is below every positive limit either way
+            if (mantissa < 0)
+                return true;
+            // Stryker disable once Equality : equivalent, at exponent 308 the value is past any double limit anyway
+            if (exponent >= 308)
+                return false; // beyond any double limit
+            double value = mantissa * Math.Pow(10, exponent);
+            return value < limit || (atLimitToo && value == limit);
+        }
+
+        /// <summary>
+        /// The game's split form (spec 010): the number, and an empty name line, since "e113" already says the size.
+        /// </summary>
+        public static string[] Components(double mantissa, long exponent) => new[] { Format(mantissa, exponent), "" };
+
+        /// <summary>The game's progress form "12/250 milyon" as "1.20e5/3.40e7" (spec 010).</summary>
+        public static string Fraction(double currentMantissa, long currentExponent, double targetMantissa, long targetExponent) =>
+            Format(currentMantissa, currentExponent) + "/" + Format(targetMantissa, targetExponent);
+
         /// <summary>A business's share of the total income: "25%", "&lt;1%", or "-" with no total.</summary>
         public static string Share(double part, double total)
         {
