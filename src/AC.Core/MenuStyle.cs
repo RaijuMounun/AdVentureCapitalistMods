@@ -38,7 +38,8 @@ namespace AC.Core
 
         private static void Init()
         {
-            if (header != null)
+            // The textures are checked too: a scene unload can destroy them while the styles live on (PR 27 review).
+            if (header != null && line != null && card != null && card.normal.background != null)
                 return;
             header = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 14 };
             header.normal.textColor = new Color(0.55f, 0.80f, 1f);
@@ -55,7 +56,7 @@ namespace AC.Core
 
         private static Texture2D Solid(Color color)
         {
-            var t = new Texture2D(1, 1);
+            var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
             t.SetPixel(0, 0, color);
             t.Apply();
             return t;

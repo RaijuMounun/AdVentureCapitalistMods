@@ -27,6 +27,7 @@ namespace AC.Core
 
         private const float GripSize = 18f;
         private static bool resizing;
+        private static readonly int ResizeHint = "ac-menu-resize".GetHashCode();
         private static Vector2? pendingSize;
 
         /// <summary>Adds a tab. Tabs appear in registration order.</summary>
@@ -40,6 +41,8 @@ namespace AC.Core
         {
             if (!Visible)
             {
+                // A resize cut short by F8 or alt-tab must not keep blocking the game's clicks (PR 27 review).
+                resizing = false;
                 PointerOverMenu = false;
                 return;
             }
@@ -141,7 +144,8 @@ namespace AC.Core
             var grip = new Rect(WindowRect.width - GripSize, WindowRect.height - GripSize, GripSize, GripSize);
             GUI.Label(grip, "//");
             Event e = Event.current;
-            int control = GUIUtility.GetControlID(FocusType.Passive);
+            // A hinted id stays the same when the tab above draws a different number of controls between frames.
+            int control = GUIUtility.GetControlID(ResizeHint, FocusType.Passive);
             switch (e.GetTypeForControl(control))
             {
                 case EventType.MouseDown when grip.Contains(e.mousePosition):
@@ -149,7 +153,11 @@ namespace AC.Core
                     GUIUtility.hotControl = control;
                     e.Use();
                     break;
-                case EventType.MouseDrag when resizing && GUIUtility.hotControl == control:
+                case EventType.MouseDrag when resizing && GUIUtility.hotControl != control:
+                    // Focus lost mid-resize (the grip no longer owns the mouse): stop, so clicks reach the game again.
+                    resizing = false;
+                    break;
+                case EventType.MouseDrag when resizing:
                     pendingSize = new Vector2(e.mousePosition.x + GripSize / 2, e.mousePosition.y + GripSize / 2);
                     e.Use();
                     break;

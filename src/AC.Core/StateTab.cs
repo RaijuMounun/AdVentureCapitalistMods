@@ -112,9 +112,12 @@ namespace AC.Core
                 });
                 if (ModMenu.IsOpen && m.IsAutomated())
                 {
-                    BigDouble income = Income(generators, m);
-                    rows[rows.Count - 1].Income = income.ToDouble();
-                    rows[rows.Count - 1].IncomeText = Format(income) + "/s";
+                    // Unknown (the game changed) stays "-", not a misleading "0/s" (PR 27 review).
+                    if (Income(generators, m) is BigDouble income)
+                    {
+                        rows[rows.Count - 1].Income = income.ToDouble();
+                        rows[rows.Count - 1].IncomeText = Format(income) + "/s";
+                    }
                 }
             }
 
@@ -131,13 +134,13 @@ namespace AC.Core
         private static readonly System.Reflection.MethodInfo? Predict =
             AccessTools.Method(typeof(GeneratorService), "PredictGeneratorProduction", new[] { typeof(GeneratorModel), typeof(double) });
 
-        private static BigDouble Income(GeneratorService generators, GeneratorModel m)
+        private static BigDouble? Income(GeneratorService generators, GeneratorModel m)
         {
             if (Predict == null || !(m.CurrentDuration > 0))
-                return 0;
+                return null;
             object? result = Predict.Invoke(generators, new object[] { m, 1.0 });
             if (result == null)
-                return 0;
+                return null;
             BigDouble perCycle = Traverse.Create(result).Property("AppliedRewardTotal").GetValue<BigDouble>();
             return perCycle / m.CurrentDuration;
         }

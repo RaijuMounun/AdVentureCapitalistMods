@@ -43,6 +43,7 @@ public class MenuLogicTests
     [InlineData(true, false, "waiting for the game", Tone.Waiting)]
     [InlineData(true, false, "run start unknown (launch or planet switch): measuring income for 10s", Tone.Waiting)]
     [InlineData(true, false, "would reset now: +3.6e113", Tone.Waiting)]
+    [InlineData(true, false, "start unknown, measuring", Tone.Waiting)]
     [InlineData(true, false, "0512 for $1.88e236", Tone.Active)]
     [InlineData(true, false, "run 210s (estimated), R 0.3 ln/h", Tone.Active)]
     public void ToneOf(bool enabled, bool broken, string status, Tone expected) =>

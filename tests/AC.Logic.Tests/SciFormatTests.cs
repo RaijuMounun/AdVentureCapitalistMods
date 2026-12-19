@@ -35,6 +35,8 @@ public class SciFormatTests
     [InlineData(1.2012e232, "1.20e232")]
     [InlineData(0.004, "0")]
     [InlineData(-2.5e10, "-2.50e10")]
+    // PR 27 review: subnormal values are not "inf".
+    [InlineData(1e-320, "0")]
     public void FormatsDouble(double value, string expected) => Assert.Equal(expected, SciFormat.Format(value));
 
     [Theory]
@@ -46,5 +48,7 @@ public class SciFormatTests
     [InlineData(0.0, 100.0, "0%")]
     [InlineData(100.0, 100.0, "100%")]
     [InlineData(1.0, 100.0, "1%")]
+    [InlineData(0.99, 100.0, "<1%")]
+    [InlineData(1.5, 100.0, "2%")]
     public void Share(double part, double total, string expected) => Assert.Equal(expected, SciFormat.Share(part, total));
 }
