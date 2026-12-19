@@ -25,7 +25,7 @@ These are left as they are, since the game is no longer installed.
 - Spec 010 part B: no item goal came up before the game was removed, so an actual item use was never seen in game.
 - The BepInEx exit crash in `UnityPlayer.dll`, which happens after the save is written. It is cosmetic (see
   `docs/game-internals.md`).
-- Two logged `NullReferenceException`s, never investigated:
+- Two `NullReferenceException`s seen in `BepInEx/LogOutput.log` (the log is not kept), never investigated:
   - one in the AC.Auto probe;
   - one in the AC.Core state refresh, at the angels step at startup.
 

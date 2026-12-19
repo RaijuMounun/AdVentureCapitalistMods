@@ -7,10 +7,13 @@ Set-Location $root
 
 if (git status --porcelain) { throw 'Working tree is not clean; commit first.' }
 if ((git branch --show-current) -ne 'main') { throw 'Release from main.' }
+git fetch -q origin main
+$head = git rev-parse HEAD
+if ($head -ne (git rev-parse origin/main)) { throw 'Local main differs from origin/main; pull or push first.' }
 $tag = "v$Version"
 $zip = & "$PSScriptRoot/pack.ps1" -Label $tag -SkipBuild:$SkipBuild
 
-$ghArgs = @('release', 'create', $tag, $zip, '--target', 'main', '--title', $tag, '--notes-file', "$PSScriptRoot/RELEASE_NOTES.md")
+$ghArgs = @('release', 'create', $tag, $zip, '--target', $head, '--title', $tag, '--notes-file', "$PSScriptRoot/RELEASE_NOTES.md")
 if ($Draft) { $ghArgs += '--draft' }
 gh @ghArgs
 if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }

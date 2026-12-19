@@ -62,7 +62,7 @@ The mods:
             angel upgrades, resets for angels, claims goals, uses a time warp
             or profit juicer when a goal asks for one, and plays the Lemonade
             Stand and Business Blocks mini games after YOU start a match.
-  AC.Speed  Makes the game run faster (x2, x10, ... type any number).
+  AC.Speed  Speeds up business cycles (x2, x10, ... type any number).
   AC.QoL    Right-click the buy-amount button (x1/x10/x100/Next/Max) to step back.
 
 Everything in AC.Auto starts OFF and in "Dry run". In dry run it only writes
