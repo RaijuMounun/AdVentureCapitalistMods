@@ -80,11 +80,13 @@ namespace AC.Auto
         internal readonly ActionLog Log = new ActionLog(20);
         internal readonly Probe Probe;
         internal readonly LemonadeBot Lemonade;
+        internal readonly BlocksBot Blocks;
 
         internal AutoPlayer()
         {
             Probe = new Probe(Log);
             Lemonade = new LemonadeBot(Log);
+            Blocks = new BlocksBot(Log);
         }
         internal readonly Dictionary<Category, string> Next = new Dictionary<Category, string>();
         internal string Status = "off";
