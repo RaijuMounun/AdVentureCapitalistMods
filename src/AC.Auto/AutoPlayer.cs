@@ -157,11 +157,13 @@ namespace AC.Auto
         {
             if (!itemGoalGate.ShouldRun(Time.realtimeSinceStartup))
                 return false;
-            var service = GameHooks.Goals(GameServices.Balance?.IsActiveBalanceAnEvent() ?? false);
-            var consumables = GameHooks.Consumables;
+            var balance = GameServices.Balance;
+            bool isEvent = balance?.IsActiveBalanceAnEvent() ?? false;
+            var service = GameHooks.Goals(isEvent);
+            var consumables = GameHooks.Consumables(isEvent);
             var inventory = GameServices.Inventory;
             var generators = GameServices.Generators;
-            if (service == null || consumables == null || inventory == null || generators == null)
+            if (balance == null || service == null || consumables == null || inventory == null || generators == null)
             {
                 Next[category] = "waiting for the game";
                 return false;
@@ -181,7 +183,7 @@ namespace AC.Auto
                 var kind = goal.Definition.GoalType == GoalType.UseTimeWarp ? ItemGoalKind.TimeWarp : ItemGoalKind.ProfitJuicer;
                 var condition = goal.CompletionCondition ?? goal.Definition.CompletionCondition;
                 // The game counts the goal only on its planet (InventoryItemConsumedConditionHandler).
-                if (condition == null || !AdCapScaffold.Conditions.Condition.CheckCurrentPlanetLocation(condition.PlanetID, GameServices.Balance))
+                if (condition == null || !AdCapScaffold.Conditions.Condition.CheckCurrentPlanetLocation(condition.PlanetID, balance))
                 {
                     waits = $"goal {goal.ID} waits: another planet";
                     continue;

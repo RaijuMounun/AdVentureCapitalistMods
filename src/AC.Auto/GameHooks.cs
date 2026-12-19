@@ -82,7 +82,11 @@ namespace AC.Auto
         internal static ManagerService Managers => Field<ManagerService>("managerService");
 
         internal static BaseGoalService? PlanetGoals { get; set; }
-        internal static ConsumableService? Consumables { get; set; }
+        internal static ConsumableService? PlanetConsumables { get; set; }
+        internal static ConsumableService? EventConsumables { get; set; }
+
+        /// <summary>The consumable service of the active balance, the same rule as <see cref="Goals"/> (PR 30 review).</summary>
+        internal static ConsumableService? Consumables(bool isEvent) => isEvent ? EventConsumables : PlanetConsumables;
         internal static BaseGoalService? EventGoals { get; set; }
 
         /// <summary>The event's task service (spec 007 part A); rebuilt per event planet, the latest wins.</summary>
@@ -188,14 +192,17 @@ namespace AC.Auto
         }
     }
 
-    /// <summary>Spec 010: re-initialised on every planet switch; the latest one belongs to the active planet.</summary>
+    /// <summary>Spec 010: Init says whether it serves an event balance; kept apart like the goal services.</summary>
     [HarmonyPatch(typeof(ConsumableService), nameof(ConsumableService.Init))]
     internal static class CaptureConsumableService
     {
-        private static void Postfix(ConsumableService __instance)
+        private static void Postfix(ConsumableService __instance, bool isActiveBalanceAnEvent)
         {
-            GameHooks.Consumables = __instance;
-            AutoPlugin.Log.LogInfo("Captured ConsumableService");
+            if (isActiveBalanceAnEvent)
+                GameHooks.EventConsumables = __instance;
+            else
+                GameHooks.PlanetConsumables = __instance;
+            AutoPlugin.Log.LogInfo($"Captured ConsumableService (event: {isActiveBalanceAnEvent})");
         }
     }
 

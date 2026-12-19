@@ -66,7 +66,8 @@ namespace AC.Logic
         /// <summary>Time warp: shortest skip first. Juicer: lowest strength, then shortest lifetime.</summary>
         public static ItemOption? Pick(ItemGoalKind kind, string targetId, IEnumerable<ItemOption> options, Func<ItemOption, bool> allowed)
         {
-            var usable = options.Where(o => o.Owned >= 1 && !IsExcluded(o.ConsumableId)
+            // An unknown time (NaN) would sort first; it is never "least valuable" (PR 30 review).
+            var usable = options.Where(o => o.Owned >= 1 && !double.IsNaN(o.Seconds) && !IsExcluded(o.ConsumableId)
                                             && Counts(targetId, kind, o.ConsumableId) && allowed(o));
             var ordered = kind == ItemGoalKind.TimeWarp
                 ? usable.OrderBy(o => o.Seconds)

@@ -85,6 +85,32 @@ public class ItemGoalsTests
     }
 
     [Fact]
+    public void Pick_UnknownTime_NeverChosen()
+    {
+        var items = new List<ItemOption>
+        {
+            new ItemOption("i?", "time.warp.odd", 1, double.NaN, 1), Warp("time.warp.4h", 4),
+        };
+        Assert.Equal("time.warp.4h", ItemGoals.Pick(ItemGoalKind.TimeWarp, "time.warp.any", items, Any)!.ConsumableId);
+        Assert.Null(ItemGoals.Pick(ItemGoalKind.TimeWarp, "time.warp.any", new List<ItemOption> { items[0] }, Any));
+    }
+
+    [Fact]
+    public void Pick_SkipsAdWatch()
+    {
+        var items = new List<ItemOption> { Warp("time.warp.ad.watch", 0.5), Warp("time.warp.4h", 4) };
+        Assert.Equal("time.warp.4h", ItemGoals.Pick(ItemGoalKind.TimeWarp, "time.warp.any", items, Any)!.ConsumableId);
+    }
+
+    [Fact]
+    public void Pick_FreeTarget_UsesNothing()
+    {
+        // The free time warp is a button; a goal that names it is left alone.
+        var items = new List<ItemOption> { Warp("time.warp.1h", 1) };
+        Assert.Null(ItemGoals.Pick(ItemGoalKind.TimeWarp, "time.warp.free", items, Any));
+    }
+
+    [Fact]
     public void Pick_OnlyWhatCounts()
     {
         var items = new List<ItemOption> { Warp("time.warp.1h", 1), Warp("time.warp.4h", 4) };
