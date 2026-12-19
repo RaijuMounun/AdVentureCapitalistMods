@@ -67,12 +67,13 @@ Angel resets use only the plain claim.
    ```text
    BepInEx/plugins/
      AC.Core/   AC.Core.dll, AC.Logic.dll
-     AC.Auto/   AC.Auto.dll, AC.Logic.dll
-     AC.Speed/  AC.Speed.dll, AC.Logic.dll
+     AC.Auto/   AC.Auto.dll
+     AC.Speed/  AC.Speed.dll
      AC.QoL/    AC.QoL.dll
    ```
 
-   AC.Core is required. The other plugins depend on it and can be installed in any combination.
+   AC.Core is required: it ships the shared `AC.Logic.dll`, which the other plugins load from there. The other
+   plugins depend on it and can be installed in any combination.
 4. **Start the game.** `BepInEx/LogOutput.log` should list each plugin as loaded.
 
 To uninstall, delete the `AC.*` folders from `BepInEx/plugins`. To remove BepInEx itself, also delete
@@ -125,7 +126,8 @@ The save is stored in the Windows registry. Export it before trying a new automa
 reg export "HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!" "$HOME\Documents\adcap-backup.reg"
 ```
 
-To restore it, close the game and double-click the `.reg` file. Always close the game through its own exit or
+To restore it, close the game and double-click the `.reg` file. The game also keeps a cloud copy of the save
+(PlayFab) and uploads local changes to it, so a restored local save can be overwritten by a newer cloud copy. Always close the game through its own exit or
 Alt+F4: killing the process can lose the save.
 
 ## Configuration
