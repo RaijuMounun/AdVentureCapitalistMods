@@ -52,7 +52,7 @@ Angel resets use only the plain claim.
 - AdVenture Capitalist on Steam (Windows).
 - [BepInEx 5.4.23.x](https://github.com/BepInEx/BepInEx/releases), the **`win_x86`** build (5.4.23.5 or newer for
   the Unity 6 log fix). The game is 32-bit, so the x64 build will not load.
-- The [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer, to build the plugins and run the tests.
+- Only to build from source: the [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer.
 
 ## Installation
 
@@ -61,8 +61,11 @@ Angel resets use only the plain claim.
    `C:\Program Files (x86)\Steam\steamapps\common\AdVenture Capitalist`.
 2. **Start the game once and close it.** BepInEx creates its `BepInEx/plugins` and `BepInEx/config` folders on
    that first launch.
-3. **Build and install the plugins** (see [Building from source](#building-from-source)). With
-   `-p:CopyToGame=true` the build puts each plugin into its own folder under `BepInEx/plugins`:
+3. **Install the plugins.** Download the latest zip from
+   [Releases](https://github.com/RaijuMounun/AdVentureCapitalistMods/releases) and copy its `BepInEx` folder into
+   the game folder, merging it with the existing one. The zip also has a step-by-step `INSTALL.txt`. Or build
+   them yourself (see [Building from source](#building-from-source)); with `-p:CopyToGame=true` the build
+   copies them in. Either way, each plugin ends up in its own folder under `BepInEx/plugins`:
 
    ```text
    BepInEx/plugins/
@@ -188,6 +191,14 @@ dotnet build -c Release -p:CopyToGame=true
 ```
 
 Pass a project path (for example `src/AC.Auto`) to build only one plugin.
+
+To publish a release, run `build/release.ps1` from a clean `main`. It builds the plugins, packs them with
+`build/INSTALL.txt` into `dist/AdVentureCapitalistMods-v<version>.zip` and creates the GitHub Release. It runs
+locally, because the build needs the game:
+
+```powershell
+pwsh build/release.ps1 1.0.0
+```
 
 ## Project layout
 

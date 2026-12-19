@@ -3,6 +3,7 @@
 Status: approved 2026-12-18 (FPS limit reduced to vsync / unlimited until we measure).
 Implemented as AC.Speed 0.1.0. Criteria 1-8 checked in game 2026-12-18 (see `docs/game-internals.md`, "AC.Speed runtime check").
 v0.2 as AC.Speed 0.2.0: criteria 9 and 10 checked in game 2026-12-18 ("AC.Speed 0.2.0 runtime check").
+AC.Speed 0.3.0 added a typed multiplier (up to x1,000,000); 0.4.0 came with spec 009.
 
 ## Goal
 

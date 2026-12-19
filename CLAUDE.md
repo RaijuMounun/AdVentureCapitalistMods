@@ -1,7 +1,8 @@
 # AdVenture Capitalist Mods: project context
 
 Personal BepInEx mods for AdVenture Capitalist (Steam, Hyper Hippo; Unity 6, Mono, 32-bit). Repo is public on
-GitHub (MIT) only as a portfolio piece; there is no audience to serve and no distribution goal. Owner: Eren. Talk
+GitHub (MIT) as a portfolio piece. Prebuilt DLLs are attached to GitHub Releases for players who do not build
+(see Release below). Status: finished; the game was uninstalled on 2026-12-20, so nothing is checked in game any more. Owner: Eren. Talk
 Turkish, casual tone. Code, configs, commits and docs in English.
 
 ## Goal
@@ -17,7 +18,8 @@ Ethics and leaderboards are out of scope: it is Eren's own single-player use. Ri
 - No documented anti-cheat, no ACTk in the build, no reported bans for mods. But the Terms forbid modding and allow
   suspension at Hyper Hippo's discretion.
 - Gold, shop purchases, events and event leaderboards are server-side (PlayFab) and shared with mobile players.
-  Mods stay away from them: no writing Gold or Megabucks, no automation inside events, no purchases.
+  Mods stay away from them: no writing Gold or Megabucks, no purchases, no ads. Automation on event planets is
+  opt-in (`[Auto] RunOnEvents`, decided by Eren for AC.Auto 0.2.0).
 - Back up the save before every experiment that writes state.
 
 ## Verified facts
@@ -39,11 +41,19 @@ anything not verified at runtime.
 | Read and change state through the game's own services | e.g. its upgrade and manager services, so the game's own checks and save path apply |
 | Close the game through its own exit (or Alt+F4), never kill the process | Hotfix v9.30.2 shows saves on closure are fragile |
 
-## Build (after spec 001 lands)
+## Build
 
-- `GamePath` defaults to the Steam path in `Directory.Build.props`; override in `GamePath.props.user` (gitignored).
+- `GamePath` defaults to the Steam path in `build/Game.props`; override in `GamePath.props.user` (gitignored).
 - `dotnet build -c Release -p:CopyToGame=true` copies the plugin DLL to `$(GamePath)\BepInEx\plugins`. Game closed.
 - Plugin metadata: `[BepInPlugin("eren.adcap.<mod>", "AC.<Mod>", "<semver>")]`, `[BepInProcess("adventure-capitalist.exe")]`.
+
+## Release
+
+- `pwsh build/release.ps1 <version>` packs `build/INSTALL.txt` and the plugin DLLs into
+  `dist/AdVentureCapitalistMods-v<version>.zip` and creates a GitHub Release. It needs the game installed (the
+  plugins build against its DLLs), so it runs locally, never in CI. `-SkipBuild` packs the existing
+  `bin/Release` output.
+- Never put game files, BepInEx or saves in a release zip. Link BepInEx instead.
 
 ## Reverse engineering workflow
 
