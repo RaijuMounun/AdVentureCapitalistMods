@@ -24,5 +24,5 @@ After each step give Eren a short summary and get approval before the next one.
 4. Goals: done (spec 006, AC.Auto 0.9.0): finished goals are claimed on planets and events. Next, if wanted:
    rank-up (the level-up screen and ladder rewards), and the "collect free tokens" goal.
 5. Mini game bots: lemonade stand done (spec 007, AC.Auto 0.11.0), with event tasks and free tokens. Next:
-   Business Blocks: spec 008 approved, parked until Eren picks it up.
+   Business Blocks: spec 008 done as AC.Auto 0.13.0; first live match won 1935 to 375.
 6. Optional: look for a fix for the BepInEx exit crash (cosmetic, the save is written first).

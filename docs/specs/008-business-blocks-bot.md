@@ -1,6 +1,6 @@
 # 008: Business Blocks bot
 
-Status: approved by Eren (2026-12-19); parked, not started (Eren: other work first).
+Status: approved by Eren (2026-12-19); done as AC.Auto 0.13.0 (2026-12-19).
 
 ## Goal
 
@@ -66,3 +66,28 @@ starts the match (tokens); the bot never starts, continues, buys or watches ads.
   × the grid), and it runs once per placement.
 - Testing costs tokens. The dry run logs the chosen moves while Eren plays by hand, to compare at no extra cost;
   then one live match.
+
+## Implementation notes (2026-12-19)
+
+Read in the code while building it (not in the design above):
+
+- **Turns are simultaneous.** Both players place during the same timer; at its end the bot plays
+  (`TurnManager.EndTurn` calls `BotPlayer.PlayTurn` after us), then `ConflictManager` resolves overlaps tile by
+  tile by colour, rock-paper-scissors: Blue beats Yellow, Yellow beats Red, Red beats Blue. A tile the opponent
+  placed this turn can still be taken (`GridManager.CanPlacePiece`). The bot cannot enter our area, so conflicts
+  only happen in the middle rows. Not modelled: a greedy search, like the game's own bot.
+- **Real scoring** (what the search maximises): every tile pays base points plus its bonus
+  (`PlacedPolyomino.CalculateScore`); at the end every connected same-colour group of a player's tiles that touches
+  none of that player's tiles of another colour pays size × base × 1 / 1.5 / 2 / 3 / 5 (sizes 1, 5, 7, 11, 15+;
+  `TurnManager.CalculateBusinessBlockBonus`). Under 5 tiles the bonus is linear, so the score adds +2 per touching
+  same-colour tile to make groups grow, and +1 per touching opponent tile (the game's bot blocks too).
+- **Danger tiles are skipped:** bombs, mystery bombs (the tile type is known even while hidden) and the turn's gas
+  leak positions (`TurnManager.GasLeakBombs`).
+- **Tutorial gate:** the game still had `IsFTUEComplete` false after Eren's earlier matches, with only a tip shown,
+  so the bot waits only while a tutorial step forces a piece or has stopped the clock.
+- **First live match:** 5 turns, 7 placements, none refused by the game; tiles 375 to 375, then the block bonus
+  (a 19-tile yellow block ×5, a 6-tile red ×1.5, the bot none): **won 1935 to 375**, 70 chest keys; the Earth goal
+  "play Business Blocks" completed and was claimed.
+- Code: `AC.Logic/Blocks.cs` (board, rules, scoring, search; tests, Stryker 100%), `AC.Auto/BlocksBot.cs` (guard,
+  board read, human-path placement, end turn). Config `[Minigames] PlayBlocks`, `BlocksDryRun`.
+

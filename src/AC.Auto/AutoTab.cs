@@ -56,6 +56,10 @@ namespace AC.Auto
                 string lemonade = player.Lemonade.Status;
                 AutoPlugin.PlayLemonade.Value = MenuStyle.Toggle(AutoPlugin.PlayLemonade.Value,
                     "Play the lemonade stand (never bombs) and claim free tokens", lemonade, StatusTone.Of(true, false, lemonade));
+                string blocks = player.Blocks.Status;
+                AutoPlugin.PlayBlocks.Value = MenuStyle.Toggle(AutoPlugin.PlayBlocks.Value,
+                    "Play Business Blocks (only against the game's bot)", blocks, StatusTone.Of(true, false, blocks));
+                AutoPlugin.BlocksDryRun.Value = MenuStyle.Toggle(AutoPlugin.BlocksDryRun.Value, "Business Blocks dry run (log the move only)");
             }
 
             if (MenuStyle.Section("auto.advanced", "Advanced", openByDefault: false))
