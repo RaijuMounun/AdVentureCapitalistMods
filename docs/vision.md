@@ -15,20 +15,16 @@ reset for angels, what to buy with gold) and sees what the game hides (rates, ti
   managers as soon as affordable. Dry run first, like RI.Auto.
 - Quality of life: overlays such as time-to-afford and cash per second.
 
+Added later with Eren's approval: angel resets on a measured rule (spec 005), goal claiming (006), mini-game
+bots (007, 008) and opt-in automation on event planets.
+
 ## Out of scope
 
-- Gold, Megabucks, shop purchases, ads, events and event leaderboards (server-side; account risk).
+- Gold, Megabucks, Flex Credits, shop purchases, ads and event leaderboards (server-side; account risk).
 - Editing saves by hand or importing the legacy save into the new build.
-- Distribution to other players.
+- Support for other players. Prebuilt DLLs are published on GitHub Releases as they are, without support.
 
-## Roadmap (each item is a spec, then a PR)
+## Outcome
 
-| # | Spec | Delivers |
-|---|---|---|
-| 001 | Core: menu and state reader | Project skeleton, BepInEx setup, F8 menu, live state tab, F9 JSON dump |
-| 002 | Speed | Speed multiplier in the menu (after we see how the game measures time) |
-| 003 | Early automation | Auto-run, auto-buy managers, auto-buy businesses and upgrades by rule; dry run default |
-| 004+ | Angel reset advisor, overlays, Moon and Mars | Decided after 003, based on where Eren is |
-
-Order reason: automation and speed both need state reading, and spec 001 also proves the toolchain (BepInEx on a
-32-bit Unity 6 game is not confirmed anywhere). 002 is small and pays off at once; 003 is the main value.
+Specs 001 to 010 shipped; see `PLAN.md` for what each one delivered. The project ended on 2026-12-20, when the
+game was uninstalled.

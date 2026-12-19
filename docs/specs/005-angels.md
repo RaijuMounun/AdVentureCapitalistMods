@@ -1,6 +1,6 @@
 # Spec 005: Angel loop: measure, ramp fast, spend angels, reset on time (design, v0.1)
 
-Status: approved 2026-12-18 (probe first, then Eren's manual first reset as the baseline). Each phase below gets its own small spec section and PR. This
+Status: approved 2026-12-18 (probe first, then Eren's manual first reset as the baseline). Phases 1 to 5 are done in AC.Auto; phase 6 (simulator) was dropped. Each phase below gets its own small spec section and PR. This
 document fixes the plan, the measurements and the decision rules.
 
 ## Goal

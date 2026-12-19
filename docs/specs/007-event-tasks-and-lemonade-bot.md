@@ -1,6 +1,6 @@
 # 007: Event tasks and the lemonade stand bot
 
-Status: approved by Eren (2026-12-19).
+Status: approved by Eren (2026-12-19); done as AC.Auto 0.10.0 and 0.11.0.
 
 Two small automations, one PR each. Both come from the decompiled code (not yet checked at runtime).
 

@@ -1,0 +1,87 @@
+AdVenture Capitalist Mods - install guide
+=========================================
+
+Unofficial mods for the Steam version of AdVenture Capitalist (Windows). They are
+not made or supported by Hyper Hippo. The game's Terms of Service forbid modding,
+so use them at your own risk. The mods never spend gold, Megabucks, Flex Credits
+or real money, never watch ads and never buy mini-game tokens.
+
+Tested on Steam build 27225517 (December 2026). A later game update can break them.
+
+
+1. Back up your save (recommended)
+----------------------------------
+Press Win+R, type  cmd  and press Enter, then paste this line and press Enter:
+
+  reg export "HKCU\Software\Hyper Hippo Productions Ltd.\AdCap!" "%USERPROFILE%\Documents\adcap-backup.reg"
+
+To restore it later: close the game, double-click adcap-backup.reg in Documents.
+(The game also keeps a cloud copy; the .reg file restores only the local one.)
+
+
+2. Install BepInEx 5 (the mod loader), once
+-------------------------------------------
+a. Open https://github.com/BepInEx/BepInEx/releases and download
+   BepInEx_win_x86_5.4.23.x.zip  (5.4.23.5 or newer).
+   It must be the x86 file: the game is 32-bit, the x64 file does not work.
+b. Find the game folder: in Steam, right-click AdVenture Capitalist >
+   Manage > Browse local files.
+c. Extract everything from the BepInEx zip into that folder, so that
+   winhttp.dll and the BepInEx folder sit next to adventure-capitalist.exe.
+d. Start the game once, wait for the main screen, then close it.
+   This creates the folder BepInEx\plugins.
+
+
+3. Install the mods
+-------------------
+Copy the BepInEx folder from this zip into the game folder and allow it to merge
+with the existing one. You should end up with:
+
+  <game folder>\BepInEx\plugins\AC.Core\AC.Core.dll and AC.Logic.dll
+  <game folder>\BepInEx\plugins\AC.Auto\AC.Auto.dll
+  <game folder>\BepInEx\plugins\AC.Speed\AC.Speed.dll
+  <game folder>\BepInEx\plugins\AC.QoL\AC.QoL.dll
+
+AC.Core is required. You can leave out any of the other three.
+
+
+4. Use them
+-----------
+Start the game and press F8 for the mod menu. If nothing happens, click inside
+the game window once and press F8 again.
+
+  F8   mod menu (tabs: State, Auto, Speed)
+  F9   save a JSON dump of your save to BepInEx\AC.Core
+  F10  speed on/off
+  F11  automation on/off
+
+The mods:
+  AC.Core   The menu and live numbers (cash, income, angels, income per
+            business). Shows big numbers as 1.07e285 (switch on the State tab).
+  AC.Auto   Automation. Runs and buys businesses, upgrades and managers, buys
+            angel upgrades, resets for angels, claims goals, uses a time warp
+            or profit juicer when a goal asks for one, and plays the Lemonade
+            Stand and Business Blocks mini games after YOU start a match.
+  AC.Speed  Speeds up business cycles (x2, x10, ... type any number).
+  AC.QoL    Right-click the buy-amount button (x1/x10/x100/Next/Max) to step back.
+
+Everything in AC.Auto starts OFF and in "Dry run". In dry run it only writes
+what it would do, on the Auto tab and in BepInEx\LogOutput.log. Turn on the
+parts you want, watch the "last actions" list for a while, and turn Dry run off
+once the decisions look right.
+
+Settings are saved in BepInEx\config\eren.adcap.*.cfg (you can edit them with
+Notepad while the game is closed).
+
+Always close the game normally (its own exit or Alt+F4). With BepInEx the game
+may show a crash when it closes; your save is written before that.
+
+
+Remove
+------
+Delete the AC.* folders from <game folder>\BepInEx\plugins.
+To remove BepInEx too, delete winhttp.dll, doorstop_config.ini,
+.doorstop_version, changelog.txt and the BepInEx folder from the game folder.
+
+Source code and full documentation:
+https://github.com/RaijuMounun/AdVentureCapitalistMods

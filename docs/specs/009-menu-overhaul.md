@@ -1,6 +1,7 @@
 # 009: Mod menu overhaul
 
-Status: approved by Eren (2026-12-19), with the two additions marked below.
+Status: approved by Eren (2026-12-19), with the two additions marked below. Done as AC.Core 0.2.0,
+AC.Auto 0.12.0 and AC.Speed 0.4.0.
 
 ## Problem (Eren, 2026-12-19)
 
