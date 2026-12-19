@@ -48,6 +48,7 @@ namespace AC.Auto
             if (MenuStyle.Section("auto.goals", "Goals and events"))
             {
                 Row(AutoPlayer.Category.Goals, AutoPlugin.ClaimGoals, "Claim finished goals and event tasks (never chests)");
+                Row(AutoPlayer.Category.ItemGoals, AutoPlugin.UseItemsForGoals, "Use an owned time warp / juicer for item goals (least valuable)");
                 AutoPlugin.RunOnEvents.Value = MenuStyle.Toggle(AutoPlugin.RunOnEvents.Value, "Run on events");
             }
 

@@ -1,3 +1,4 @@
+using Scaffold.Consumables;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -29,7 +30,7 @@ namespace AC.Auto
     /// </summary>
     internal sealed class AutoPlayer
     {
-        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset, Goals }
+        internal enum Category { Run, Managers, Upgrades, AngelUpgrades, AngelSpend, Businesses, Reset, Goals, ItemGoals }
 
         private readonly RefreshGate gate = new RefreshGate(0.25);
         private string? goalLoggedFor;
@@ -39,6 +40,8 @@ namespace AC.Auto
         // is bought) would stay stale, so they are rebuilt once a second anyway (PR 23 review). One scan a second is cheap.
         private readonly RefreshGate unownedRebuild = new RefreshGate(1);
         private readonly RefreshGate decisionGate = new RefreshGate(0.25);
+        private readonly RefreshGate itemGoalGate = new RefreshGate(1);
+        private string? itemGoalLogged;
         private readonly HashSet<Category> broken = new HashSet<Category>();
         private readonly Dictionary<Category, ErrorStreak> streaks = new Dictionary<Category, ErrorStreak>();
         private readonly FailureCooldown failures = new FailureCooldown(10);
@@ -136,12 +139,93 @@ namespace AC.Auto
                     lastRunKey = null; // not watched: the run's start is unknown when the row comes back
                 Step(Category.Reset, resetOn, ResetAtPeak, frame, clock, once: true);
                 Step(Category.Goals, AutoPlugin.ClaimGoals.Value, ClaimGoal, frame, clock, once: true);
+                Step(Category.ItemGoals, AutoPlugin.UseItemsForGoals.Value, UseItemForGoal, frame, clock, once: true);
             }
             clock.Restart();
             Step(Category.Run, AutoPlugin.RunBusinesses.Value, RunBusinesses, frame, clock, dryRun);
             Step(Category.Managers, AutoPlugin.BuyManagers.Value, BuyManager, frame, clock, dryRun);
             Step(Category.Upgrades, AutoPlugin.BuyUpgrades.Value, BuyUpgrade, frame, clock, dryRun);
             Step(Category.Businesses, AutoPlugin.BuyBusinesses.Value, BuyBusiness, frame, clock, dryRun);
+        }
+
+        /// <summary>
+        /// Spec 010 part B: for an active "use a time warp / profit juicer" goal, use the least valuable owned item
+        /// that counts and that the game allows now, through the inventory button's own call. One item a second.
+        /// The game counts the goal even for a missing item, so only owned items are ever used.
+        /// </summary>
+        private bool UseItemForGoal(Category category)
+        {
+            if (!itemGoalGate.ShouldRun(Time.realtimeSinceStartup))
+                return false;
+            var balance = GameServices.Balance;
+            bool isEvent = balance?.IsActiveBalanceAnEvent() ?? false;
+            var service = GameHooks.Goals(isEvent);
+            var consumables = GameHooks.Consumables(isEvent);
+            var inventory = GameServices.Inventory;
+            var generators = GameServices.Generators;
+            if (balance == null || service == null || consumables == null || inventory == null || generators == null)
+            {
+                Next[category] = "waiting for the game";
+                return false;
+            }
+            var goals = service.ActiveGoals
+                .Where(g => g.Status == GoalStatus.Active
+                            && (g.Definition.GoalType == GoalType.UseTimeWarp || g.Definition.GoalType == GoalType.UseProfitJuicer))
+                .ToList();
+            if (goals.Count == 0)
+            {
+                Next[category] = "no item goal";
+                return false;
+            }
+            string waits = "";
+            foreach (var goal in goals)
+            {
+                var kind = goal.Definition.GoalType == GoalType.UseTimeWarp ? ItemGoalKind.TimeWarp : ItemGoalKind.ProfitJuicer;
+                var condition = goal.CompletionCondition ?? goal.Definition.CompletionCondition;
+                // The game counts the goal only on its planet (InventoryItemConsumedConditionHandler).
+                if (condition == null || !AdCapScaffold.Conditions.Condition.CheckCurrentPlanetLocation(condition.PlanetID, balance))
+                {
+                    waits = $"goal {goal.ID} waits: another planet";
+                    continue;
+                }
+                string target = condition.TargetID ?? "";
+                var defs = new Dictionary<ItemOption, ConsumableDefinition>();
+                foreach (var model in inventory.GetAllModelsContainingFlagInID(kind == ItemGoalKind.TimeWarp ? ItemGoals.TimeWarp : ItemGoals.ProfitJuicer))
+                {
+                    var def = consumables.GetConsumableByInventoryID(model.Definition.ID);
+                    if (def == null)
+                        continue;
+                    double seconds = kind == ItemGoalKind.TimeWarp ? ItemGoals.Seconds(def.Power, def.TimeUnit.ToString()) : def.Lifetime;
+                    defs[new ItemOption(model.Definition.ID, def.ID, def.Power, seconds, model.Current.Value.ToDouble())] = def;
+                }
+                // The inventory button's checks (StoreService.CheckForValidConsumption).
+                Func<ItemOption, bool> allowed = kind == ItemGoalKind.TimeWarp
+                    ? _ => generators.HasAutomatedGenerators()
+                    : o => consumables.IsProfitJuicerOfSameType(defs[o]) && consumables.IsProfitJuicerTimeBelowMax(defs[o]);
+                var pick = ItemGoals.Pick(kind, target, defs.Keys, allowed);
+                if (pick == null)
+                {
+                    bool owned = ItemGoals.Pick(kind, target, defs.Keys, _ => true) != null;
+                    waits = $"goal {goal.ID} waits: " + (!owned ? "no item"
+                        : kind == ItemGoalKind.TimeWarp ? "no automated business" : "another juicer is running");
+                    continue;
+                }
+                string what = $"use {Name(pick.InventoryId)} for goal {goal.ID}";
+                if (AutoPlugin.DryRun.Value)
+                {
+                    if (itemGoalLogged != what)
+                        Record(category, "would " + what);
+                    itemGoalLogged = what;
+                    Next[category] = "dry run: would " + what;
+                    return false;
+                }
+                consumables.UseConsumableByInventoryID(pick.InventoryId);
+                Record(category, what);
+                Next[category] = what;
+                return true;
+            }
+            Next[category] = waits;
+            return false;
         }
 
         /// <summary>Spec 006: claim one finished goal per decision tick (claiming draws the next goal).</summary>

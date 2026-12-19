@@ -3,6 +3,7 @@ using AdScaff.Minigames;
 using AC.Core;
 using IdleEngine.TaskBasedEvents;
 using Scaffold.Goals;
+using Scaffold.Consumables;
 using HyperDrive.GrantRewards;
 using System;
 using System.Collections.Generic;
@@ -81,6 +82,11 @@ namespace AC.Auto
         internal static ManagerService Managers => Field<ManagerService>("managerService");
 
         internal static BaseGoalService? PlanetGoals { get; set; }
+        internal static ConsumableService? PlanetConsumables { get; set; }
+        internal static ConsumableService? EventConsumables { get; set; }
+
+        /// <summary>The consumable service of the active balance, the same rule as <see cref="Goals"/> (PR 30 review).</summary>
+        internal static ConsumableService? Consumables(bool isEvent) => isEvent ? EventConsumables : PlanetConsumables;
         internal static BaseGoalService? EventGoals { get; set; }
 
         /// <summary>The event's task service (spec 007 part A); rebuilt per event planet, the latest wins.</summary>
@@ -183,6 +189,20 @@ namespace AC.Auto
             else
                 GameHooks.PlanetGoals = __instance;
             AutoPlugin.Log.LogInfo($"Captured {__instance.GetType().Name}");
+        }
+    }
+
+    /// <summary>Spec 010: Init says whether it serves an event balance; kept apart like the goal services.</summary>
+    [HarmonyPatch(typeof(ConsumableService), nameof(ConsumableService.Init))]
+    internal static class CaptureConsumableService
+    {
+        private static void Postfix(ConsumableService __instance, bool isActiveBalanceAnEvent)
+        {
+            if (isActiveBalanceAnEvent)
+                GameHooks.EventConsumables = __instance;
+            else
+                GameHooks.PlanetConsumables = __instance;
+            AutoPlugin.Log.LogInfo($"Captured ConsumableService (event: {isActiveBalanceAnEvent})");
         }
     }
 
