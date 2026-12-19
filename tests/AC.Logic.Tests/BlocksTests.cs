@@ -381,6 +381,33 @@ public class BlocksTests
     }
 
     [Fact]
+    public void Best_SkipsExcludedMoves_TakesTheNextBest()
+    {
+        var b = Board();
+        b.Set(3, 1, BlocksOwner.None, null, bonus: 50);
+        var hand = new List<BlocksPiece> { new BlocksPiece("s", "Red", 1, new[] { Single }) };
+        var top = BlocksAi.Best(b, hand, 1)!;
+        Assert.Equal((3, 1), (top.X, top.Y));
+        var next = BlocksAi.Best(b, hand, 1, m => m.X == 3 && m.Y == 1)!;
+        Assert.NotEqual((3, 1), (next.X, next.Y));
+        Assert.Equal(20, next.Score);
+    }
+
+    [Fact]
+    public void Best_AllExcluded_Null()
+    {
+        var hand = new List<BlocksPiece> { new BlocksPiece("s", "Red", 1, new[] { Single }) };
+        Assert.Null(BlocksAi.Best(Board(), hand, 1, _ => true));
+    }
+
+    [Fact]
+    public void Invalid_EmptyShape()
+    {
+        Assert.False(Board().CanPlace(new (int, int)[0]));
+        Assert.False(new BlocksBoard(10, (0, 1), (4, 5), invasion: true).CanPlace(new (int, int)[0]));
+    }
+
+    [Fact]
     public void Describe_Readable()
     {
         var m = new BlocksMove(1, 2, 3, 4, new[] { (3, 4) }, 55);

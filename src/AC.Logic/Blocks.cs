@@ -57,6 +57,8 @@ namespace AC.Logic
 
         public bool CanPlace(IReadOnlyCollection<(int X, int Y)> shape)
         {
+            if (shape.Count == 0)
+                return false;
             bool adjacent = false;
             bool inStartRows = true;
             bool inOpponentArea = false;
@@ -220,7 +222,8 @@ namespace AC.Logic
             return board.TilePoints(cells) + after.BlockBonus() - before + 2 * same + opponent;
         }
 
-        public static BlocksMove? Best(BlocksBoard board, IReadOnlyList<BlocksPiece> hand, int mana)
+        /// <param name="skip">Moves to leave out, e.g. ones the game already refused this turn (PR 28 review).</param>
+        public static BlocksMove? Best(BlocksBoard board, IReadOnlyList<BlocksPiece> hand, int mana, Func<BlocksMove, bool>? skip = null)
         {
             BlocksMove? best = null;
             var bases = board.Positions.ToList();
@@ -236,8 +239,11 @@ namespace AC.Logic
                         if (!board.CanPlace(cells))
                             continue;
                         int score = Score(board, cells, piece.Color);
-                        if (best == null || score > best.Score)
-                            best = new BlocksMove(i, r, x, y, cells, score);
+                        if (best != null && score <= best.Score)
+                            continue;
+                        var move = new BlocksMove(i, r, x, y, cells, score);
+                        if (skip == null || !skip(move))
+                            best = move;
                     }
             }
             return best;

@@ -66,6 +66,7 @@ namespace AC.Auto
                 if (inMatch && tm != null)
                     log.Add($"{DateTime.Now:HH:mm:ss} business blocks match over after {turnsPlayed} turns: me {tm.Player1?.Score}, bot {tm.Player2?.Score}");
                 inMatch = false;
+                turn = -1; // the next match starts at turn 1 again (PR 28 review)
                 Status = "waiting for a match (start it yourself)";
                 return;
             }
@@ -114,9 +115,9 @@ namespace AC.Auto
             var board = ReadBoard(tm, setup);
             var hand = ReadHand(tm, setup, out var draggables, out var degrees);
             int mana = tm.Player1.CurrentMana;
-            var move = BlocksAi.Best(board, hand, mana);
-            if (move != null && refused.Contains(Key(hand[move.Piece], move)))
-                move = null; // the game refused this exact move already: do not loop on it
+            // A move the game refused this turn is left out, so the next best one is tried (PR 28 review).
+            var pieceIds = draggables.Select(d => d.GetInstanceID()).ToList();
+            var move = BlocksAi.Best(board, hand, mana, m => refused.Contains(Key(pieceIds[m.Piece], m)));
             bool dry = AutoPlugin.DryRun.Value || AutoPlugin.BlocksDryRun.Value;
 
             if (move == null)
@@ -144,7 +145,7 @@ namespace AC.Auto
             }
             else
             {
-                refused.Add(Key(hand[move.Piece], move));
+                refused.Add(Key(pieceIds[move.Piece], move));
                 AutoPlugin.Log.LogWarning($"AC.Auto business blocks turn {turn}: the game refused {what}");
                 if (++refusals >= MaxRefusals)
                     FinishTurn(tm, dry, tm.Player1.CurrentMana);
@@ -164,7 +165,8 @@ namespace AC.Auto
             tm.EndTurnWithButton();
         }
 
-        private static string Key(BlocksPiece piece, BlocksMove m) => $"{piece.Id}|{m.Rotation}|{m.X}|{m.Y}";
+        /// <summary>Keyed on the piece object, not its size label: two pieces of one size have different shapes.</summary>
+        private static string Key(int pieceId, BlocksMove m) => $"{pieceId}|{m.Rotation}|{m.X}|{m.Y}";
 
         /// <summary>The human path: the same snap a drag ends with, so the game checks the cells and the mana.</summary>
         private static bool Place(TurnManager tm, GameSetup setup, Draggable d, int rotation, BlocksMove move)
