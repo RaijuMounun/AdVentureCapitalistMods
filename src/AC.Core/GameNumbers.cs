@@ -35,27 +35,33 @@ namespace AC.Core
         }
 
         internal static string Text(BigDouble v) => SciFormat.Format(v.Mantissa, v.Exponent);
+
+        internal static bool GameKeeps(BigDouble v, double limit, bool atLimitToo = false) =>
+            SciFormat.GameKeeps(v.Mantissa, v.Exponent, limit, atLimitToo);
+
+        /// <summary>True after an error turned the patches off until the next launch (shown next to the toggle).</summary>
+        internal static bool Failed => failed;
     }
 
     [HarmonyPatch(typeof(NumberFormat), nameof(NumberFormat.Convert))]
     internal static class ScientificConvert
     {
         private static bool Prefix(BigDouble unformatted, double largestUnformatted, ref string __result) =>
-            unformatted < largestUnformatted || GameNumbers.Replace(() => GameNumbers.Text(unformatted), ref __result);
+            GameNumbers.GameKeeps(unformatted, largestUnformatted) || GameNumbers.Replace(() => GameNumbers.Text(unformatted), ref __result);
     }
 
     [HarmonyPatch(typeof(NumberFormat), nameof(NumberFormat.ConvertNormal))]
     internal static class ScientificConvertNormal
     {
         private static bool Prefix(BigDouble unformatted, double largestUnformatted, ref string __result) =>
-            unformatted < largestUnformatted || GameNumbers.Replace(() => GameNumbers.Text(unformatted), ref __result);
+            GameNumbers.GameKeeps(unformatted, largestUnformatted) || GameNumbers.Replace(() => GameNumbers.Text(unformatted), ref __result);
     }
 
     [HarmonyPatch(typeof(NumberFormat), nameof(NumberFormat.ConvertToComponents))]
     internal static class ScientificComponents
     {
         private static bool Prefix(BigDouble unformatted, double largestUnformatted, ref string[] __result) =>
-            unformatted < largestUnformatted
+            GameNumbers.GameKeeps(unformatted, largestUnformatted)
             || GameNumbers.Replace(() => SciFormat.Components(unformatted.Mantissa, unformatted.Exponent), ref __result);
     }
 
@@ -64,7 +70,7 @@ namespace AC.Core
     {
         // Below the limit the game prints plain "12/250"; above it, both sides in e-notation.
         private static bool Prefix(BigDouble current, BigDouble target, double largestUnformatted, ref string __result) =>
-            !(target > largestUnformatted)
+            GameNumbers.GameKeeps(target, largestUnformatted, atLimitToo: true)
             || GameNumbers.Replace(() => SciFormat.Fraction(current.Mantissa, current.Exponent, target.Mantissa, target.Exponent), ref __result);
     }
 

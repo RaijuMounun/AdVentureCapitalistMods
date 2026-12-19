@@ -3,6 +3,27 @@ using Xunit;
 
 public class SciFormatTests
 {
+    [Theory]
+    [InlineData(9.99999, 5L, 999999.0, false)]  // CareerStats passes 999999: equal is not "below"
+    [InlineData(9.0, 5L, 1000000.0, true)]
+    [InlineData(1.0, 6L, 1000000.0, false)]
+    [InlineData(1.0, 400L, 1000000.0, false)]   // past double's range
+    [InlineData(-5.0, 300L, 1000000.0, true)]
+    [InlineData(-1.0, 400L, 1000000.0, true)]
+    public void GameKeeps_BelowTheLimit(double m, long e, double limit, bool keeps) =>
+        Assert.Equal(keeps, SciFormat.GameKeeps(m, e, limit, atLimitToo: false));
+
+    [Fact]
+    public void GameKeeps_Boundaries()
+    {
+        Assert.False(SciFormat.GameKeeps(1, 6, 1000000, atLimitToo: false));   // Convert: unformatted < limit
+        Assert.True(SciFormat.GameKeeps(1, 6, 1000000, atLimitToo: true));     // Fraction: !(target > limit)
+        Assert.True(SciFormat.GameKeeps(9.99, 5, 1000000, atLimitToo: false));
+        Assert.False(SciFormat.GameKeeps(1.01, 6, 1000000, atLimitToo: true));
+        Assert.False(SciFormat.GameKeeps(1, 400, 1000000, atLimitToo: true));
+        Assert.True(SciFormat.GameKeeps(-1, 400, 1000000, atLimitToo: false));
+    }
+
     [Fact]
     public void Components_NumberAndEmptyName()
     {

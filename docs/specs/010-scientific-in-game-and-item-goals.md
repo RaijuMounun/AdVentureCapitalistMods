@@ -41,6 +41,9 @@ plain number. Above it they build the name from a table of "-illion" words. The 
 - Cash counter "1.07e285", business income "9.15e278 /saniye", buy costs "$9.78e280", cash upgrades "$1.00e286",
   angels "8.27e137 Melek". The name line under the cash counter is empty.
 - GeneratorService also adds a cost name on its own through `GetPostFixLocalized`; that is patched to "" too.
+- Left as named numbers: the career screen's wealth title ("...aire"), built by `GetAireLocalizedKey`.
+- The "below the limit" checks are `SciFormat.GameKeeps` (tested); an error turns the patches off until the next
+  launch and the State tab says so (PR 29 review).
 - Toggle off: the cash counter shows "1,4 KATORNONAGINTILYON" again at once. Texts that redraw only on a change
   (business rows) switch at their next change.
 
